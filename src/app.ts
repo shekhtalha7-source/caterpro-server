@@ -1,7 +1,7 @@
 
 import express from "express";
 import cors from "cors";
-
+import routes from "./routes/index.js";
 import { env } from "./config/env.js";
 import AppError from "./errors/AppError.js";
 import { globalErrorHandler } from "./middlewares/globalErrorHandler.js";
@@ -18,6 +18,9 @@ app.use(
 
 // 2. Parse JSON request body
 app.use(express.json());
+
+// Main API Routes
+app.use("/api", routes);
 
 // 3. Health Check Route
 app.get("/health", (_req, res) => {

@@ -116,7 +116,113 @@ const findCategoriesWithPagination = async (
     },
   };
 };
+// Search
 
+const searchCategories = async (searchTerm: string) => {
+  const collection = await getCategoryCollection();
+
+  return collection
+    .find({
+      name: {
+        $regex: searchTerm,
+        $options: "i",
+      },
+    })
+    .sort({ createdAt: -1 })
+    .toArray();
+};
+
+// Pagination and // Search
+
+const searchCategoriesWithPagination = async (
+  searchTerm: string,
+  page: number,
+  limit: number
+) => {
+  const collection = await getCategoryCollection();
+
+  const skip = (page - 1) * limit;
+
+  // Search condition
+  const filter = {
+    name: {
+      $regex: searchTerm,
+      $options: "i",
+    },
+  };
+
+  // Search result এবং total count
+  const [categories, total] = await Promise.all([
+    collection
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .toArray(),
+
+    collection.countDocuments(filter),
+  ]);
+
+  return {
+    data: categories,
+
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+};
+// -------------------------------------------------------------------------
+const getCategoryStatistics = async () => {
+  // Get the category collection from the database
+  const collection = await getCategoryCollection();
+
+  const result = await collection
+    // aggregate(): processes documents and calculates results
+    .aggregate([
+      {
+        // $group: combines documents into groups
+        $group: {
+          // null means put all documents into one group
+          _id: null,
+
+          // $sum: adds 1 for each document to count all categories
+          totalCategories: {
+            $sum: 1,
+          },
+
+          // $cond: works like if-else
+          // If isActive is true, add 1, otherwise add 0
+          activeCategories: {
+            $sum: {
+              $cond: ["$isActive", 1, 0],
+            },
+          },
+
+          // If isActive is true, add 0, otherwise add 1
+          inactiveCategories: {
+            $sum: {
+              $cond: ["$isActive", 0, 1],
+            },
+          },
+        },
+      },
+    ])
+    // toArray(): converts the result into an array
+    .toArray();
+
+  // result[0] is the first result
+  // ??: if it is null or undefined, return the default values
+  return (
+    result[0] ?? {
+      totalCategories: 0,
+      activeCategories: 0,
+      inactiveCategories: 0,
+    }
+  );
+};
 
 export const CategoryRepository = {
   getCollection: getCategoryCollection,
@@ -131,5 +237,9 @@ export const CategoryRepository = {
   findLatestCategories,
   findLimitedCategories,
   findCategoriesWithPagination,
+searchCategories,
+searchCategoriesWithPagination,
+getCategoryStatistics,
+
 };
 
