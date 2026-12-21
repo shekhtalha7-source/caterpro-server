@@ -1,0 +1,38 @@
+
+import express from "express";
+import cors from "cors";
+
+import { env } from "./config/env.js";
+import AppError from "./errors/AppError.js";
+import { globalErrorHandler } from "./middlewares/globalErrorHandler.js";
+
+const app = express();
+
+// 1. CORS Configuration
+app.use(
+  cors({
+    origin: env.CLIENT_URL,
+    credentials: true,
+  })
+);
+
+// 2. Parse JSON request body
+app.use(express.json());
+
+// 3. Health Check Route
+app.get("/health", (_req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "CaterPro API is running",
+  });
+});
+
+// 4. Handle Unknown Routes
+app.use((_req, _res, next) => {
+  next(new AppError(404, "API route not found"));
+});
+
+// 5. Global Error Handler
+app.use(globalErrorHandler);
+
+export default app;

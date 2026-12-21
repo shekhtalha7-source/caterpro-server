@@ -1,0 +1,12 @@
+
+import type { RequestHandler } from "express";
+
+const catchAsync = (fn: RequestHandler): RequestHandler => {
+  return (req, res, next) => {
+    Promise.resolve()
+      .then(() => fn(req, res, next))
+      .catch(next);
+  };
+};
+
+export default catchAsync;
