@@ -8,3 +8,19 @@ const getPackageCollection = async () => {
 
   return db.collection<IPackage>(COLLECTIONS.PACKAGES);
 };
+// Find All Packages
+
+const findAllPackages = async () => {
+  const collection = await getPackageCollection();
+
+  return collection.find({}).toArray();
+};
+// Find Available Packages
+
+
+const findAvailablePackages = async () => {
+  const collection = await getPackageCollection();
+
+  return collection.find({ isAvailable: true }).toArray();
+};
+
