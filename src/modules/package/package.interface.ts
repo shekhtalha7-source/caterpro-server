@@ -1,0 +1,28 @@
+
+import type { ObjectId } from "mongodb";
+
+// Individual menu item
+export interface IMenuItem {
+  name: string;
+  description?: string;
+}
+
+// Complete package structure
+export interface IPackage {
+  _id?: ObjectId;
+
+  name: string;
+  description: string;
+
+  categoryId: ObjectId;
+  managerId: string;
+
+  pricePerPerson: number;
+
+  menuItems: IMenuItem[];
+
+  isAvailable: boolean;
+
+  createdAt: Date;
+  updatedAt: Date;
+}
