@@ -2,6 +2,7 @@
 import { connectDB } from "../../config/mongodb.js";
 import { COLLECTIONS } from "../../config/collections.js";
 import { ICategory } from "./category.interface.js";
+import { ObjectId } from "mongodb";
 
 const getCategoryCollection = async () => {
   const db = await connectDB();
@@ -151,7 +152,7 @@ const searchCategoriesWithPagination = async (
     },
   };
 
-  // Search result এবং total count
+  // Search result and total count
   const [categories, total] = await Promise.all([
     collection
       .find(filter)
@@ -173,6 +174,12 @@ const searchCategoriesWithPagination = async (
       totalPages: Math.ceil(total / limit),
     },
   };
+};
+// findCategoryById
+const findCategoryById = async (id: string) => {
+  const collection = await getCategoryCollection();
+
+  return collection.findOne({ _id: new ObjectId(id) });
 };
 // -------------------------------------------------------------------------
 const getCategoryStatistics = async () => {
@@ -240,6 +247,6 @@ export const CategoryRepository = {
 searchCategories,
 searchCategoriesWithPagination,
 getCategoryStatistics,
-
+findCategoryById,
 };
 

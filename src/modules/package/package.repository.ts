@@ -3,6 +3,10 @@ import { connectDB } from "../../config/mongodb.js";
 import { COLLECTIONS } from "../../config/collections.js";
 import type { IPackage } from "./package.interface.js";
 import { ObjectId } from "mongodb";
+// Escape Special Regex Characters
+const escapeRegex = (value: string) => {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+};
 
 const getPackageCollection = async () => {
   const db = await connectDB();
@@ -24,11 +28,11 @@ const findAvailablePackages = async () => {
   return collection.find({ isAvailable: true }).toArray();
 };
 // Find Package By ID
-const findPackageById = async (id: string) => {
+const findPackageById = async (slug: string) => {
   const collection = await getPackageCollection();
 
   return collection.findOne({
-    _id: new ObjectId(id),
+    _id: new ObjectId( slug ),
   });
 };
 // Create Package
@@ -140,14 +144,15 @@ const findPackagesWithPagination = async (page: number, limit: number) => {
   };
 };
 // Search Packages
-
 const searchPackages = async (searchTerm: string) => {
   const collection = await getPackageCollection();
+
+  const safeSearchTerm = escapeRegex(searchTerm.trim());
 
   return collection
     .find({
       name: {
-        $regex: searchTerm,
+        $regex: safeSearchTerm,
         $options: "i",
       },
     })
@@ -232,7 +237,16 @@ const getPackageStatistics = async () => {
     }
   );
 };
+// Update Package By ID
+const updatePackageById = async (id: string, payload: Partial<IPackage>) => {
+  const collection = await getPackageCollection();
 
+  return collection.findOneAndUpdate(
+    { _id: new ObjectId(id) },
+    { $set: { ...payload, updatedAt: new Date() } },
+    { returnDocument: "after" }
+  );
+};
 export const PackageRepository = {
   getCollection: getPackageCollection,
   findAllPackages,
@@ -251,4 +265,5 @@ export const PackageRepository = {
    searchPackages,
    searchPackagesWithPagination,
      getPackageStatistics,
+      updatePackageById,
 };

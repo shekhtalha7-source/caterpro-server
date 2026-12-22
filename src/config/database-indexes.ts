@@ -45,7 +45,8 @@ export const createDatabaseIndexes = async (
 
   // Review Indexes
   await db.collection(COLLECTIONS.REVIEWS).createIndex(
-    { bookingId: 1 },
+   
+     { slug: 1 },
     { unique: true }
   );
 
