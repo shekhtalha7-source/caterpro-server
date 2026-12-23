@@ -19,3 +19,16 @@ export interface IReview {
   createdAt: Date;
   updatedAt: Date;
 }
+
+// Data the customer sends to create a review
+export interface CreateReviewInput {
+  bookingId: string;
+  rating: number;
+  comment: string;
+}
+
+// Data the customer sends to update a review (both fields optional)
+export interface UpdateReviewInput {
+  rating?: number;
+  comment?: string;
+}

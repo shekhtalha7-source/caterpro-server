@@ -35,6 +35,14 @@ const findPackageById = async (slug: string) => {
     _id: new ObjectId( slug ),
   });
 };
+// Find Package By Slug
+const findPackageBySlug = async (slug: string) => {
+  const collection = await getPackageCollection();
+
+  return collection.findOne({
+    slug,
+  });
+};
 // Create Package
 
 const createPackage = async (payload: IPackage) => {
@@ -172,7 +180,7 @@ const searchPackagesWithPagination = async (
 
   const filter = {
     name: {
-      $regex: searchTerm,
+      $regex: escapeRegex(searchTerm),
       $options: "i",
     },
   };
@@ -247,11 +255,25 @@ const updatePackageById = async (id: string, payload: Partial<IPackage>) => {
     { returnDocument: "after" }
   );
 };
+// Update Package By Slug
+const updatePackageBySlug = async (
+  slug: string,
+  payload: Partial<IPackage>
+) => {
+  const collection = await getPackageCollection();
+
+  return collection.findOneAndUpdate(
+    { slug },
+    { $set: { ...payload, updatedAt: new Date() } },
+    { returnDocument: "after" }
+  );
+};
 export const PackageRepository = {
   getCollection: getPackageCollection,
   findAllPackages,
   findAvailablePackages,
   findPackageById,
+  findPackageBySlug,
   createPackage,
     updatePackage,
     deletePackage,
@@ -266,4 +288,5 @@ export const PackageRepository = {
    searchPackagesWithPagination,
      getPackageStatistics,
       updatePackageById,
+      updatePackageBySlug,
 };

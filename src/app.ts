@@ -16,7 +16,15 @@ app.use(
   })
 );
 
-// 2. Parse JSON request body
+// 2. Stripe webhook: the RAW body must reach the handler untouched, so
+//    this parser is mounted BEFORE express.json() and only for the
+//    webhook path. express.json() below skips it (body already parsed).
+app.use(
+  "/api/payments/webhook/stripe",
+  express.raw({ type: "application/json" })
+);
+
+// 3. Parse JSON request body (all other routes)
 app.use(express.json());
 
 // Main API Routes

@@ -1,5 +1,6 @@
 
 export const COLLECTIONS = {
+  USERS: "users",
   CATEGORIES: "categories",
   PACKAGES: "packages",
   BOOKINGS: "bookings",

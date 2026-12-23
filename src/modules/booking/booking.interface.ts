@@ -45,3 +45,12 @@ export interface IBooking {
   createdAt: Date;
   updatedAt: Date;
 }
+
+// Data the customer sends to create a booking
+export interface CreateBookingInput {
+  packageSlug: string;
+  guestCount: number;
+  eventDate: string; // ISO date string from the frontend
+  eventLocation: IEventLocation;
+  specialRequirements?: string;
+}

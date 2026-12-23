@@ -2,7 +2,6 @@
 import type { Request, Response } from "express";
 import { CategoryService } from "./category.service.js";
 import  sendResponse  from "../../utils/sendResponse.js";
-import { stringify } from "node:querystring";
 
 const getAllCategories = async (
   req: Request,

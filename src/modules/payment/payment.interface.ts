@@ -27,6 +27,10 @@ export interface IPayment {
   transactionId?: string;
   gateway: PaymentGateway;
 
+  // Stripe Checkout Session id (cs_...) - set only for stripe payments.
+  // Used to correlate webhook events with this payment record.
+  stripeSessionId?: string;
+
   // Payment Status
   status: PaymentStatus;
 
@@ -35,4 +39,17 @@ export interface IPayment {
 
   createdAt: Date;
   updatedAt: Date;
+}
+
+// Data the customer sends to start a payment
+export interface InitiatePaymentInput {
+  bookingId: string;
+  gateway?: PaymentGateway;
+}
+
+// Data sent back after the gateway redirect
+// (val_id for SSLCommerz, Checkout Session id for Stripe)
+export interface VerifyPaymentInput {
+  paymentId: string;
+  referenceId?: string;
 }
