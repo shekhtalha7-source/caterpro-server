@@ -8,7 +8,8 @@ export type BookingStatus =
   | "rejected"
   | "preparation"
   | "in_progress"
-  | "completed";
+  | "completed"
+   | "cancelled";
 
 // Event Location
 export interface IEventLocation {

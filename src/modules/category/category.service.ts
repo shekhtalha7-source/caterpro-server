@@ -2,7 +2,9 @@
 import  AppError  from "../../errors/AppError.js";
 import { MongoServerError } from "mongodb";
 import { CategoryRepository } from "./category.repository.js";
+import { ActivityService } from "../activity/activity.service.js";
 import type { ICategory } from "./category.interface.js";
+import type { AuthUser } from "../../types/express.js";
 
 // Fields a client may write on a category - mirrors ICategory.
 // _id, createdAt and updatedAt are never client-writable. Unknown fields
@@ -113,7 +115,7 @@ const getCategoryBySlug = async (slug: string) => {
   return category;
 };
 
-const createCategory = async (payload: unknown) => {
+const createCategory = async (payload: unknown, actor?: AuthUser) => {
   const fields = validateCategoryBody(payload, false);
 
   // ICategory requires all four fields on create - nothing is guessed
@@ -153,14 +155,31 @@ const createCategory = async (payload: unknown) => {
   };
 
   try {
-    return await CategoryRepository.createCategory(categoryData);
+    const result = await CategoryRepository.createCategory(categoryData);
+
+    if (actor) {
+      await ActivityService.logActivity({
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: "CATEGORY_CREATED",
+        entityType: "category",
+        entityId: result.insertedId,
+        description: `Created category ${categoryData.name}`,
+      });
+    }
+
+    return result;
   } catch (error) {
     // Unique slug index race: same slug created at the same moment
     return rethrowDuplicateSlug(error, "Category already exists");
   }
 };
 
-const updateCategory = async (slug: string, payload: unknown) => {
+const updateCategory = async (
+  slug: string,
+  payload: unknown,
+  actor?: AuthUser
+) => {
   const fields = validateCategoryBody(payload, true);
 
   const existingCategory =
@@ -180,14 +199,29 @@ const updateCategory = async (slug: string, payload: unknown) => {
   }
 
   try {
-    return await CategoryRepository.updateCategory(slug, fields);
+    const result = await CategoryRepository.updateCategory(slug, fields);
+
+    if (actor && result.matchedCount > 0 && existingCategory._id) {
+      const updatedName = fields.name ?? existingCategory.name;
+
+      await ActivityService.logActivity({
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: "CATEGORY_UPDATED",
+        entityType: "category",
+        entityId: existingCategory._id,
+        description: `Updated category ${updatedName}`,
+      });
+    }
+
+    return result;
   } catch (error) {
     // Unique slug index race on rename
     return rethrowDuplicateSlug(error, "Category slug already exists");
   }
 };
 
-const deleteCategory = async (slug: string) => {
+const deleteCategory = async (slug: string, actor?: AuthUser) => {
   const existingCategory =
     await CategoryRepository.findCategoryBySlug(slug);
 
@@ -195,7 +229,20 @@ const deleteCategory = async (slug: string) => {
     throw new AppError(404, "Category not found");
   }
 
-  return CategoryRepository.deleteCategory(slug);
+  const result = await CategoryRepository.deleteCategory(slug);
+
+  if (actor && result.deletedCount > 0 && existingCategory._id) {
+    await ActivityService.logActivity({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "CATEGORY_DELETED",
+      entityType: "category",
+      entityId: existingCategory._id,
+      description: `Deleted category ${existingCategory.name}`,
+    });
+  }
+
+  return result;
 };
 
 const getCategoryStatistics = async () => {
@@ -204,6 +251,7 @@ const getCategoryStatistics = async () => {
 
   return statistics;
 };
+
 
 export const CategoryService = {
   getAllCategories,

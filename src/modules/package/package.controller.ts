@@ -96,7 +96,8 @@ const createPackage = async (
 
   const packageData = await PackageService.createPackage(
     managerId,
-    req.body
+    req.body,
+    req.user
   );
 
   sendResponse(res, {
@@ -118,7 +119,8 @@ const updatePackage = async (
   const packageData = await PackageService.updatePackage(
     slug,
     managerId,
-    req.body
+    req.body,
+    req.user
   );
 
   sendResponse(res, {
@@ -139,7 +141,8 @@ const deletePackage = async (
 
   const result = await PackageService.deletePackage(
     slug,
-    managerId
+    managerId,
+    req.user
   );
 
   sendResponse(res, {

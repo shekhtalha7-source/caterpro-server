@@ -10,6 +10,7 @@ import type {
 import { BookingRepository } from "../booking/booking.repository.js";
 import { PaymentRepository } from "../payment/payment.repository.js";
 import { PackageService } from "../package/package.service.js";
+import { ActivityService } from "../activity/activity.service.js";
 import type { AuthUser } from "../../types/express.js";
 
 // Rating must be a whole number between 1 and 5
@@ -38,7 +39,8 @@ const validateComment = (comment: unknown): string => {
 // 1, Create Review (only the booking's customer, after completion + payment)
 const createReview = async (
   customerId: string,
-  input: CreateReviewInput
+  input: CreateReviewInput,
+  actor?: AuthUser
 ) => {
   // Validate booking id
   if (!input.bookingId || !ObjectId.isValid(input.bookingId)) {
@@ -107,6 +109,17 @@ const createReview = async (
 
   try {
     const result = await ReviewRepository.createReview(review);
+
+    if (actor) {
+      await ActivityService.logActivity({
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: "REVIEW_SUBMITTED",
+        entityType: "review",
+        entityId: result.insertedId,
+        description: `Submitted review (${review.rating}/5) for booking ${review.bookingId.toString()}`,
+      });
+    }
 
     return { _id: result.insertedId, ...review };
   } catch (error) {

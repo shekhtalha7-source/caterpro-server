@@ -7,6 +7,8 @@ import paymentRouter from "../modules/payment/payment.route.js";
 import reviewRouter from "../modules/review/review.route.js";
 import authRouter from "../modules/auth/auth.route.js";
 import userRouter from "../modules/user/user.route.js";
+import activityRouter from "../modules/activity/activity.route.js";
+import menuRouter from "../modules/menu/menu.route.js";
 
 const router = Router();
 
@@ -30,5 +32,11 @@ router.use("/payments", paymentRouter);
 
 // Review Routes
 router.use("/reviews", reviewRouter);
+
+// Activity Routes (admin only)
+router.use("/activities", activityRouter);
+
+// Menu Routes (cateringManager / admin)
+router.use("/menus", menuRouter);
 
 export default router;

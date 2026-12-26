@@ -1,4 +1,3 @@
-
 export const COLLECTIONS = {
   USERS: "users",
   CATEGORIES: "categories",
@@ -6,4 +5,6 @@ export const COLLECTIONS = {
   BOOKINGS: "bookings",
   PAYMENTS: "payments",
   REVIEWS: "reviews",
+  ACTIVITIES: "activities",
+  MENUS: "menus",
 } as const;

@@ -21,11 +21,10 @@ process.on("uncaughtException", (error) => {
 
 const startServer = async () => {
   try {
-    await connectDB();
-
-    // MongoDB Index (idempotent - safe to run every start)
+    // Connect MongoDB once
     const db = await connectDB();
 
+    // Create database indexes
     await createDatabaseIndexes(db);
 
     const PORT = env.PORT;

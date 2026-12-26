@@ -3,37 +3,75 @@ import type { Request, Response } from "express";
 import { AuthService } from "./auth.service.js";
 import sendResponse from "../../utils/sendResponse.js";
 
-// 1, Register (public - always a customer account)
+// NEW: JWT cookie configuration
+import {
+  AUTH_COOKIE_NAME,
+  authCookieOptions,
+} from "../../config/auth-cookie.js";
+
+// 1. Public registration (Customer / Catering Manager)
 const register = async (
   req: Request,
   res: Response
 ) => {
   const result = await AuthService.register(req.body);
 
+  // UPDATED: JWT response থেকে বাদ
+  // Registration-এর পরে user-কে Login করতে হবে।
   sendResponse(res, {
     statusCode: 201,
     success: true,
-    message: "Registration successful",
-    data: result,
+    message: "Registration successful. Please login.",
+    data: {
+      user: result.user,
+    },
   });
 };
 
-// 2, Login
+// 2. Initial Admin registration (one-time)
+const registerInitialAdmin = async (
+  req: Request,
+  res: Response
+) => {
+  const result = await AuthService.registerInitialAdmin(req.body);
+
+  // UPDATED: Admin token-ও JSON response-এ পাঠানো হবে না।
+  sendResponse(res, {
+    statusCode: 201,
+    success: true,
+    message: "Initial Admin registration successful. Please login.",
+    data: {
+      user: result.user,
+    },
+  });
+};
+
+// 3. Login
 const login = async (
   req: Request,
   res: Response
 ) => {
   const result = await AuthService.login(req.body);
 
+  // UPDATED: JWT HttpOnly Cookie-তে সেট করা হচ্ছে
+  res.cookie(
+    AUTH_COOKIE_NAME,
+    result.token,
+    authCookieOptions
+  );
+
+  // UPDATED: Response body-তে token পাঠানো হচ্ছে না
   sendResponse(res, {
     statusCode: 200,
     success: true,
     message: "Login successful",
-    data: result,
+    data: {
+      user: result.user,
+    },
   });
 };
 
-// 3, Current user profile
+// 4. Current user profile
 const getMe = async (
   req: Request,
   res: Response
@@ -48,7 +86,7 @@ const getMe = async (
   });
 };
 
-// 4, Update current user profile (PATCH /me - id comes only from the JWT)
+// 5. Update current user profile
 const updateMe = async (
   req: Request,
   res: Response
@@ -63,25 +101,89 @@ const updateMe = async (
   });
 };
 
-// 5, Logout (client-side token removal - see auth.service comment)
-const logout = async (
+// 6. Change current user password
+const changePassword = async (
   req: Request,
   res: Response
 ) => {
-  const result = await AuthService.logout();
+  const result = await AuthService.changePassword(
+    req.user.id,
+    req.body
+  );
 
   sendResponse(res, {
     statusCode: 200,
     success: true,
-    message: "Logged out successfully. Delete the stored token on the client.",
+    message: "Password changed successfully",
     data: result,
+  });
+};
+
+// 7. Request email change
+const requestEmailChange = async (
+  req: Request,
+  res: Response
+) => {
+  const result = await AuthService.requestEmailChange(
+    req.user.id,
+    req.body
+  );
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: result.message,
+    data: { expiresAt: result.expiresAt },
+  });
+};
+
+// 8. Verify email change
+const verifyEmailChange = async (
+  req: Request,
+  res: Response
+) => {
+  const result = await AuthService.verifyEmailChange(req.body);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: result.message,
+  });
+};
+
+// 9. Logout
+const logout = async (
+  req: Request,
+  res: Response
+) => {
+  await AuthService.logout();
+
+  // UPDATED: Browser-এর JWT Cookie clear করা হচ্ছে
+  res.clearCookie(
+    AUTH_COOKIE_NAME,
+    {
+      httpOnly: authCookieOptions.httpOnly,
+      secure: authCookieOptions.secure,
+      sameSite: authCookieOptions.sameSite,
+      path: authCookieOptions.path,
+    }
+  );
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Logged out successfully",
   });
 };
 
 export const AuthController = {
   register,
+  registerInitialAdmin,
   login,
   getMe,
   updateMe,
+  changePassword,
+  requestEmailChange,
+  verifyEmailChange,
   logout,
 };

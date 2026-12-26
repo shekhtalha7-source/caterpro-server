@@ -10,9 +10,14 @@ class AppError extends Error {
   ) {
     super(message);
 
+    this.name = "AppError";
     this.statusCode = statusCode;
     this.isOperational = isOperational;
 
+    // Maintain correct prototype inheritance
+    Object.setPrototypeOf(this, new.target.prototype);
+
+    // Capture error stack trace
     Error.captureStackTrace(this, this.constructor);
   }
 }

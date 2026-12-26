@@ -2,13 +2,20 @@
 import { MongoServerError, ObjectId } from "mongodb";
 import AppError from "../../errors/AppError.js";
 import { UserRepository } from "./user.repository.js";
+import { ActivityService } from "../activity/activity.service.js";
 import type { CreateUserInput, IUser, PublicUser } from "./user.interface.js";
-import type { Role } from "../../types/express.js";
+import type { AuthUser, Role } from "../../types/express.js";
 import { hashPassword } from "../../utils/password.js";
 
-// Remove the password hash before any user data leaves the service
+// Remove password hash and internal token fields before any user data leaves the service
 const toPublicUser = (user: IUser): PublicUser => {
-  const { passwordHash: _ignored, ...publicUser } = user;
+  const {
+    passwordHash: _passwordHash,
+    pendingEmail: _pendingEmail,
+    emailChangeTokenHash: _emailChangeTokenHash,
+    emailChangeTokenExpiresAt: _emailChangeTokenExpiresAt,
+    ...publicUser
+  } = user;
 
   return publicUser;
 };
@@ -79,7 +86,7 @@ const findUserOrThrow = async (id: string): Promise<IUser> => {
 // 1, Create a user.
 // Public register forces role "customer"; the admin route allows
 // customer | cateringManager. "admin" can NEVER be created here.
-const createUser = async (input: CreateUserInput) => {
+const createUser = async (input: CreateUserInput, actor?: AuthUser) => {
   const name = validateName(input.name);
   const email = validateEmail(input.email);
   validatePassword(input.password);
@@ -118,7 +125,31 @@ const createUser = async (input: CreateUserInput) => {
   try {
     const result = await UserRepository.createUser(user);
 
-    return { _id: result.insertedId, ...user };
+    await ActivityService.logActivity(
+      actor
+        ? {
+            actorId: actor.id,
+            actorRole: actor.role,
+            action: "USER_REGISTERED",
+            entityType: "user",
+            entityId: result.insertedId,
+            description: `Created ${role} account for ${name}`,
+          }
+        : {
+            actorId: result.insertedId,
+            actorName: name,
+            actorRole: role,
+            action: "USER_REGISTERED",
+            entityType: "user",
+            entityId: result.insertedId,
+            description: `Registered ${role} account for ${name}`,
+          }
+    );
+
+    return toPublicUser({
+  _id: result.insertedId,
+  ...user,
+});
   } catch (error) {
     // Unique index race: same email registered at the same moment
     if (error instanceof MongoServerError && error.code === 11000) {
@@ -137,7 +168,7 @@ const listUsers = async () => {
 };
 
 // 3, Approve a catering manager (admin action)
-const approveUser = async (id: string) => {
+const approveUser = async (id: string, actor?: AuthUser) => {
   const user = await findUserOrThrow(id);
 
   // isApproved is exclusively for catering manager approval
@@ -154,11 +185,22 @@ const approveUser = async (id: string) => {
     throw new AppError(404, "User not found");
   }
 
+  if (actor && !user.isApproved && updated._id) {
+    await ActivityService.logActivity({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "USER_APPROVED",
+      entityType: "user",
+      entityId: updated._id,
+      description: `Approved catering manager ${updated.name}`,
+    });
+  }
+
   return toPublicUser(updated);
 };
 
-// 4, Reject a catering manager / withdraw approval (admin action)
-const rejectUser = async (id: string) => {
+// 4. Reject a catering manager / withdraw approval
+const rejectUser = async (id: string, actor?: AuthUser) => {
   const user = await findUserOrThrow(id);
 
   if (user.role !== "cateringManager") {
@@ -168,10 +210,25 @@ const rejectUser = async (id: string) => {
     );
   }
 
-  const updated = await UserRepository.updateUser(id, { isApproved: false });
+  const wasApproved = user.isApproved;
+
+  const updated = await UserRepository.updateUser(id, {
+    isApproved: false,
+  });
 
   if (!updated) {
     throw new AppError(404, "User not found");
+  }
+
+  if (actor && wasApproved && updated._id) {
+    await ActivityService.logActivity({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "USER_REJECTED",
+      entityType: "user",
+      entityId: updated._id,
+      description: `Rejected catering manager ${updated.name}`,
+    });
   }
 
   return toPublicUser(updated);
@@ -179,7 +236,7 @@ const rejectUser = async (id: string) => {
 
 // 5, Suspend an account (admin action - cannot suspend yourself,
 //    which guarantees the last admin can never lock everyone out)
-const suspendUser = async (id: string, adminId: string) => {
+const suspendUser = async (id: string, adminId: string, actor?: AuthUser) => {
   if (id === adminId) {
     throw new AppError(400, "You cannot suspend your own account");
   }
@@ -196,11 +253,22 @@ const suspendUser = async (id: string, adminId: string) => {
     throw new AppError(404, "User not found");
   }
 
+  if (actor && updated._id) {
+    await ActivityService.logActivity({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "USER_SUSPENDED",
+      entityType: "user",
+      entityId: updated._id,
+      description: `Suspended user ${updated.name}`,
+    });
+  }
+
   return toPublicUser(updated);
 };
 
 // 6, Activate a suspended account (admin action)
-const activateUser = async (id: string) => {
+const activateUser = async (id: string, actor?: AuthUser) => {
   const user = await findUserOrThrow(id);
 
   if (user.isActive) {
@@ -213,13 +281,29 @@ const activateUser = async (id: string) => {
     throw new AppError(404, "User not found");
   }
 
+  if (actor && updated._id) {
+    await ActivityService.logActivity({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "USER_ACTIVATED",
+      entityType: "user",
+      entityId: updated._id,
+      description: `Activated user ${updated.name}`,
+    });
+  }
+
   return toPublicUser(updated);
 };
 
 // 7, Change a user's role (admin-only endpoint - the protected way to
 //    assign the admin role. You cannot change your own role, so the
 //    last admin can never remove themselves by accident.)
-const changeRole = async (id: string, adminId: string, newRole: unknown) => {
+const changeRole = async (
+  id: string,
+  adminId: string,
+  newRole: unknown,
+  actor?: AuthUser
+) => {
   if (id === adminId) {
     throw new AppError(400, "You cannot change your own role");
   }
@@ -245,6 +329,17 @@ const changeRole = async (id: string, adminId: string, newRole: unknown) => {
 
   if (!updated) {
     throw new AppError(404, "User not found");
+  }
+
+  if (actor && user.role !== newRole && updated._id) {
+    await ActivityService.logActivity({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "USER_ROLE_CHANGED",
+      entityType: "user",
+      entityId: updated._id,
+      description: `Changed role for ${updated.name} from ${user.role} to ${newRole}`,
+    });
   }
 
   return toPublicUser(updated);

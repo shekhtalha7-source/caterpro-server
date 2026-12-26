@@ -10,7 +10,11 @@ const createReview = async (
 ) => {
   const customerId = req.user.id;
 
-  const review = await ReviewService.createReview(customerId, req.body);
+  const review = await ReviewService.createReview(
+    customerId,
+    req.body,
+    req.user
+  );
 
   sendResponse(res, {
     statusCode: 201,

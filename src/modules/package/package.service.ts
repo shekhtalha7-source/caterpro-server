@@ -3,6 +3,8 @@ import { PackageRepository } from "./package.repository.js";
 import AppError from "../../errors/AppError.js";
 import { IPackage, IMenuItem, UpdatePackageInput } from "./package.interface.js";
 import { CategoryRepository } from "../category/category.repository.js";
+import { ActivityService } from "../activity/activity.service.js";
+import type { AuthUser } from "../../types/express.js";
 
 // Fields a client may write on a package - mirrors UpdatePackageInput.
 // _id, managerId and timestamps are never client-writable. Unknown fields
@@ -255,7 +257,11 @@ const getPackagesByCategory = async (categoryId: string) => {
   return packages;
 };
 //6, Create Package
-const createPackage = async (managerId: string, payload: unknown) => {
+const createPackage = async (
+  managerId: string,
+  payload: unknown,
+  actor?: AuthUser
+) => {
   const fields = validatePackageBody(payload, false);
 
   // UpdatePackageInput requires every field on create - nothing is guessed
@@ -324,7 +330,20 @@ const createPackage = async (managerId: string, payload: unknown) => {
   };
 
   try {
-    return await PackageRepository.createPackage(packageData);
+    const result = await PackageRepository.createPackage(packageData);
+
+    if (actor) {
+      await ActivityService.logActivity({
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: "PACKAGE_CREATED",
+        entityType: "package",
+        entityId: result.insertedId,
+        description: `Created package ${packageData.name}`,
+      });
+    }
+
+    return result;
   } catch (error) {
     // Unique index race (if enabled) / concurrent duplicate creation
     if (error instanceof MongoServerError && error.code === 11000) {
@@ -339,7 +358,8 @@ const createPackage = async (managerId: string, payload: unknown) => {
 const updatePackage = async (
   slug: string,
   managerId: string,
-  payload: unknown
+  payload: unknown,
+  actor?: AuthUser
 ) => {
   const normalizedSlug = slug.trim().toLowerCase();
 
@@ -396,12 +416,24 @@ const updatePackage = async (
       toPackageUpdates(fields)
     );
 
+  if (actor && updatedPackage?._id) {
+    await ActivityService.logActivity({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "PACKAGE_UPDATED",
+      entityType: "package",
+      entityId: updatedPackage._id,
+      description: `Updated package ${updatedPackage.name}`,
+    });
+  }
+
   return updatedPackage;
 };
 //8, Delete Package (Soft Delete)
 const deletePackage = async (
   slug: string,
-  managerId: string
+  managerId: string,
+  actor?: AuthUser
 ) => {
   const normalizedSlug = slug.trim().toLowerCase();
 
@@ -432,6 +464,17 @@ const deletePackage = async (
 
   if (!result) {
     throw new AppError(404, "Package not found");
+  }
+
+  if (actor && result._id) {
+    await ActivityService.logActivity({
+      actorId: actor.id,
+      actorRole: actor.role,
+      action: "PACKAGE_DELETED",
+      entityType: "package",
+      entityId: result._id,
+      description: `Marked package ${result.name} as unavailable`,
+    });
   }
 
   return result;
@@ -531,6 +574,8 @@ const getPackageStatistics = async () => {
 
   return statistics;
 };
+
+
 export const PackageService = {
   getAllPackages,
   getAvailablePackages,

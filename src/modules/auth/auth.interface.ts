@@ -2,12 +2,22 @@
 import type { PublicUser } from "../user/user.interface.js";
 
 // Public registration input.
-// role may appear in the body but is forced to "customer" by the service.
+// Public registration can create customer or cateringManager
+export type RegistrationRole = "customer" | "cateringManager";
+
 export interface RegisterInput {
   name: string;
   email: string;
   password: string;
-  role?: string;
+  role?: RegistrationRole;
+}
+
+// First-time admin registration input
+export interface AdminRegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  adminCode: string;
 }
 
 // Login input
@@ -19,5 +29,29 @@ export interface LoginInput {
 // What register and login return
 export interface AuthResponse {
   user: PublicUser;
+  token: string;
+}
+
+// Update current user profile input (authenticated user only)
+export interface UpdateMeInput {
+  name?: string;
+  phone?: string;
+  address?: string;
+}
+
+// Change password input (authenticated user only)
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}
+
+// Request email change input (authenticated user only)
+export interface RequestEmailChangeInput {
+  newEmail: string;
+  currentPassword: string;
+}
+
+// Verify email change input (single-use verification token)
+export interface VerifyEmailChangeInput {
   token: string;
 }

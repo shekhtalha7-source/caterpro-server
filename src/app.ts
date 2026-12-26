@@ -1,6 +1,7 @@
 
 import express from "express";
 import cors from "cors";
+
 import routes from "./routes/index.js";
 import { env } from "./config/env.js";
 import AppError from "./errors/AppError.js";
@@ -8,27 +9,24 @@ import { globalErrorHandler } from "./middlewares/globalErrorHandler.js";
 
 const app = express();
 
-// 1. CORS Configuration
+// 1. Trust reverse proxy in production hosting environments
+if (env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
+
+// 2. CORS Configuration
 app.use(
   cors({
     origin: env.CLIENT_URL,
     credentials: true,
+
+    // UPDATED: Explicitly allow required HTTP methods
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+
+    // UPDATED: Allow required request headers
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
-
-// 2. Stripe webhook: the RAW body must reach the handler untouched, so
-//    this parser is mounted BEFORE express.json() and only for the
-//    webhook path. express.json() below skips it (body already parsed).
-app.use(
-  "/api/payments/webhook/stripe",
-  express.raw({ type: "application/json" })
-);
-
-// 3. Parse JSON request body (all other routes)
-app.use(express.json());
-
-// Main API Routes
-app.use("/api", routes);
 
 // 3. Health Check Route
 app.get("/health", (_req, res) => {
@@ -38,12 +36,58 @@ app.get("/health", (_req, res) => {
   });
 });
 
-// 4. Handle Unknown Routes
+// 4. Stripe Webhook - RAW body must come before express.json()
+app.use(
+  "/api/payments/webhook/stripe",
+  express.raw({ type: "application/json" })
+);
+
+// 5. Parse JSON request body
+app.use(express.json());
+
+// 6. NEW: CSRF / Origin Protection
+// Browser state-changing requests must come from our frontend.
+app.use((req, _res, next) => {
+  const protectedMethods = ["POST", "PUT", "PATCH", "DELETE"];
+
+  if (!protectedMethods.includes(req.method)) {
+    return next();
+  }
+
+  // Requests without Origin are allowed for server-to-server clients.
+  // Browser requests normally include Origin.
+  const requestOrigin = req.headers.origin;
+
+  if (!requestOrigin) {
+    return next();
+  }
+
+  try {
+    // Compare normalized origins
+    const allowedOrigin = new URL(env.CLIENT_URL).origin;
+    const receivedOrigin = new URL(requestOrigin).origin;
+
+    if (receivedOrigin !== allowedOrigin) {
+      return next(
+        new AppError(403, "Request origin is not allowed")
+      );
+    }
+
+    next();
+  } catch {
+    next(new AppError(403, "Invalid request origin"));
+  }
+});
+
+// 7. Main API Routes
+app.use("/api", routes);
+
+// 8. Handle Unknown Routes
 app.use((_req, _res, next) => {
   next(new AppError(404, "API route not found"));
 });
 
-// 5. Global Error Handler
+// 9. Global Error Handler
 app.use(globalErrorHandler);
 
 export default app;

@@ -12,7 +12,8 @@ const createBooking = async (
 
   const booking = await BookingService.createBooking(
     customerId,
-    req.body
+    req.body,
+    req.user
   );
 
   sendResponse(res, {
@@ -110,6 +111,25 @@ const updateBookingStatus = async (
     data: booking,
   });
 };
+// 7. Cancel Own Pending Booking
+const cancelBooking = async (
+  req: Request<{ id: string }>,
+  res: Response
+) => {
+  const { id } = req.params;
+
+  const booking = await BookingService.cancelBooking(
+    id,
+    req.user
+  );
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Booking cancelled successfully",
+    data: booking,
+  });
+};
 
 export const BookingController = {
   createBooking,
@@ -118,4 +138,5 @@ export const BookingController = {
   getAllBookings,
   getBookingById,
   updateBookingStatus,
+  cancelBooking,
 };

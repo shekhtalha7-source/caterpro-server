@@ -268,6 +268,14 @@ const updatePackageBySlug = async (
     { returnDocument: "after" }
   );
 };
+// Count Packages By Category
+const countPackagesByCategory = async (categoryId: string) => {
+  const collection = await getPackageCollection();
+
+  return collection.countDocuments({
+    categoryId: new ObjectId(categoryId),
+  });
+};
 export const PackageRepository = {
   getCollection: getPackageCollection,
   findAllPackages,
@@ -289,4 +297,5 @@ export const PackageRepository = {
      getPackageStatistics,
       updatePackageById,
       updatePackageBySlug,
+      countPackagesByCategory,
 };

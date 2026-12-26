@@ -56,7 +56,7 @@ const createCategory = async (
   res: Response
 ) => {
   const category =
-    await CategoryService.createCategory(req.body);
+    await CategoryService.createCategory(req.body, req.user);
 
   sendResponse(res, {
     statusCode: 201,
@@ -75,7 +75,8 @@ const updateCategory = async (
 
   const category = await CategoryService.updateCategory(
     slug,
-    req.body
+    req.body,
+    req.user
   );
 
   sendResponse(res, {
@@ -94,7 +95,7 @@ const deleteCategory = async (
   const { slug } = req.params;
 
   const result =
-    await CategoryService.deleteCategory(slug);
+    await CategoryService.deleteCategory(slug, req.user);
 
   sendResponse(res, {
     statusCode: 200,

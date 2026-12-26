@@ -5,10 +5,22 @@ import { COLLECTIONS } from "./collections.js";
 export const createDatabaseIndexes = async (
   db: Db
 ): Promise<void> => {
-  // User Indexes (email must be unique)
-  await db.collection(COLLECTIONS.USERS).createIndex(
+  // User Indexes
+  const users = db.collection(COLLECTIONS.USERS);
+
+  await users.createIndex(
     { email: 1 },
     { unique: true }
+  );
+
+  // Email change token hash
+  // Keep existing sparse index configuration.
+  await users.createIndex(
+    { emailChangeTokenHash: 1 },
+    {
+      unique: true,
+      sparse: true,
+    }
   );
 
   // Category Indexes
@@ -18,68 +30,106 @@ export const createDatabaseIndexes = async (
   );
 
   // Package Indexes
-  await db.collection(COLLECTIONS.PACKAGES).createIndex({
+  const packages = db.collection(COLLECTIONS.PACKAGES);
+
+  await packages.createIndex({
     categoryId: 1,
   });
 
-  await db.collection(COLLECTIONS.PACKAGES).createIndex({
+  await packages.createIndex({
     managerId: 1,
   });
 
-  // Slug is the public identifier used by every package read/update/
-  // delete path (and by booking creation). NON-unique on purpose: a
-  // unique index would fail to build (and prevent startup) if the
-  // production database already contains duplicate slugs - duplicate
-  // creation is rejected in the service instead. Recommended follow-up:
-  // clean any duplicates, then upgrade this index to unique.
-  await db.collection(COLLECTIONS.PACKAGES).createIndex({
+  // Keep non-unique until existing package slugs are audited.
+  await packages.createIndex({
     slug: 1,
   });
 
   // Booking Indexes
-  await db.collection(COLLECTIONS.BOOKINGS).createIndex({
+  const bookings = db.collection(COLLECTIONS.BOOKINGS);
+
+  await bookings.createIndex({
     customerId: 1,
     createdAt: -1,
   });
 
-  await db.collection(COLLECTIONS.BOOKINGS).createIndex({
+  await bookings.createIndex({
     managerId: 1,
     status: 1,
     eventDate: 1,
   });
 
   // Payment Indexes
-  await db.collection(COLLECTIONS.PAYMENTS).createIndex(
+  const payments = db.collection(COLLECTIONS.PAYMENTS);
+
+  await payments.createIndex(
     { bookingId: 1 },
     { unique: true }
   );
 
-  await db.collection(COLLECTIONS.PAYMENTS).createIndex(
+  // Keep existing sparse index configuration.
+  await payments.createIndex(
     { transactionId: 1 },
-    { unique: true, sparse: true }
+    {
+      unique: true,
+      sparse: true,
+    }
   );
 
-  // Stripe Checkout Session id (webhook correlation) - sparse so
-  // SSLCommerz payments without the field are unaffected
-  await db.collection(COLLECTIONS.PAYMENTS).createIndex(
+  // Stripe Checkout Session Index
+  // Keep existing sparse index configuration.
+  await payments.createIndex(
     { stripeSessionId: 1 },
-    { unique: true, sparse: true }
+    {
+      unique: true,
+      sparse: true,
+    }
   );
 
   // Review Indexes
-  // One review per booking
-  await db.collection(COLLECTIONS.REVIEWS).createIndex(
+  const reviews = db.collection(COLLECTIONS.REVIEWS);
+
+  await reviews.createIndex(
     { bookingId: 1 },
     { unique: true }
   );
 
-  // Fast lookups for package and manager reviews
-  await db.collection(COLLECTIONS.REVIEWS).createIndex({
+  await reviews.createIndex({
     packageId: 1,
   });
 
-  await db.collection(COLLECTIONS.REVIEWS).createIndex({
+  await reviews.createIndex({
     managerId: 1,
+  });
+
+  // Activity Indexes
+  const activities = db.collection(COLLECTIONS.ACTIVITIES);
+
+  await activities.createIndex({
+    createdAt: -1,
+  });
+
+  await activities.createIndex({
+    entityType: 1,
+    createdAt: -1,
+  });
+
+  await activities.createIndex({
+    action: 1,
+    createdAt: -1,
+  });
+
+  // Menu Indexes
+  const menus = db.collection(COLLECTIONS.MENUS);
+
+  await menus.createIndex({
+    managerId: 1,
+    createdAt: -1,
+  });
+
+  await menus.createIndex({
+    managerId: 1,
+    isActive: 1,
   });
 
   console.log("MongoDB indexes created successfully!");

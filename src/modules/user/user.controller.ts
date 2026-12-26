@@ -23,13 +23,13 @@ const createUser = async (
   req: Request,
   res: Response
 ) => {
-  const user = await UserService.createUser(req.body);
+  const user = await UserService.createUser(req.body, req.user);
 
   sendResponse(res, {
     statusCode: 201,
     success: true,
     message: "User created successfully",
-    data: UserService.toPublicUser(user),
+    data: user,
   });
 };
 
@@ -40,7 +40,7 @@ const approveUser = async (
 ) => {
   const { id } = req.params;
 
-  const user = await UserService.approveUser(id);
+  const user = await UserService.approveUser(id, req.user);
 
   sendResponse(res, {
     statusCode: 200,
@@ -57,7 +57,7 @@ const rejectUser = async (
 ) => {
   const { id } = req.params;
 
-  const user = await UserService.rejectUser(id);
+  const user = await UserService.rejectUser(id, req.user);
 
   sendResponse(res, {
     statusCode: 200,
@@ -74,7 +74,7 @@ const suspendUser = async (
 ) => {
   const { id } = req.params;
 
-  const user = await UserService.suspendUser(id, req.user.id);
+  const user = await UserService.suspendUser(id, req.user.id, req.user);
 
   sendResponse(res, {
     statusCode: 200,
@@ -91,7 +91,7 @@ const activateUser = async (
 ) => {
   const { id } = req.params;
 
-  const user = await UserService.activateUser(id);
+  const user = await UserService.activateUser(id, req.user);
 
   sendResponse(res, {
     statusCode: 200,
@@ -108,7 +108,12 @@ const changeRole = async (
 ) => {
   const { id } = req.params;
 
-  const user = await UserService.changeRole(id, req.user.id, req.body.role);
+  const user = await UserService.changeRole(
+    id,
+    req.user.id,
+    req.body.role,
+    req.user
+  );
 
   sendResponse(res, {
     statusCode: 200,
