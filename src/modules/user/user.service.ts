@@ -344,7 +344,59 @@ const changeRole = async (
 
   return toPublicUser(updated);
 };
+// Create an Admin account through the protected Admin registration route.
+// This function must only be called after the Admin Security Code is verified.
+const createAdminUser = async (
+  input: Pick<CreateUserInput, "name" | "email" | "password">
+) => {
+  const name = validateName(input.name);
+  const email = validateEmail(input.email);
+  validatePassword(input.password);
 
+  const existing = await UserRepository.findUserByEmail(email);
+
+  if (existing) {
+    throw new AppError(409, "An account with this email already exists");
+  }
+
+  const now = new Date();
+
+  const user: IUser = {
+    name,
+    email,
+    passwordHash: await hashPassword(input.password),
+    role: "admin",
+    isApproved: true,
+    isActive: true,
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  try {
+    const result = await UserRepository.createUser(user);
+
+    await ActivityService.logActivity({
+      actorId: result.insertedId,
+      actorName: name,
+      actorRole: "admin",
+      action: "USER_REGISTERED",
+      entityType: "user",
+      entityId: result.insertedId,
+      description: `Registered admin account for ${name}`,
+    });
+
+    return toPublicUser({
+      _id: result.insertedId,
+      ...user,
+    });
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === 11000) {
+      throw new AppError(409, "An account with this email already exists");
+    }
+
+    throw error;
+  }
+};
 export const UserService = {
   toPublicUser,
   createUser,
@@ -354,4 +406,5 @@ export const UserService = {
   suspendUser,
   activateUser,
   changeRole,
+   createAdminUser,
 };

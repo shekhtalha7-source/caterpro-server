@@ -1,8 +1,7 @@
 
-import { ObjectId, MongoServerError } from "mongodb";
-import { connectDB, getMongoClient } from "../../config/mongodb.js";
+import { ObjectId } from "mongodb";
+import { connectDB } from "../../config/mongodb.js";
 import { COLLECTIONS } from "../../config/collections.js";
-import AppError from "../../errors/AppError.js";
 import type { IUser } from "./user.interface.js";
 
 const getUserCollection = async () => {
@@ -18,8 +17,7 @@ const createUser = async (payload: IUser) => {
   return collection.insertOne(payload);
 };
 
-
-// Find User By Email (emails are stored lowercase)
+// Find User By Email
 const findUserByEmail = async (email: string) => {
   const collection = await getUserCollection();
 
@@ -33,14 +31,14 @@ const findUserById = async (id: string) => {
   return collection.findOne({ _id: new ObjectId(id) });
 };
 
-// Find All Users (admin list, newest first)
+// Find All Users
 const findAllUsers = async () => {
   const collection = await getUserCollection();
 
   return collection.find({}).sort({ createdAt: -1 }).toArray();
 };
 
-// Update User (approve/reject/suspend/activate/role change)
+// Update User
 const updateUser = async (id: string, payload: Partial<IUser>) => {
   const collection = await getUserCollection();
 
@@ -51,7 +49,7 @@ const updateUser = async (id: string, payload: Partial<IUser>) => {
   );
 };
 
-// Store pending email-change fields (hashed token only, never raw token)
+// Store pending email-change fields
 const setPendingEmailChange = async (
   id: string,
   payload: {
@@ -148,7 +146,6 @@ const countAdmins = async () => {
 export const UserRepository = {
   getCollection: getUserCollection,
   createUser,
-  
   findUserByEmail,
   findUserById,
   findAllUsers,

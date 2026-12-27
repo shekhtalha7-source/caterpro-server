@@ -32,6 +32,9 @@ export const env = {
     process.env.BETTER_AUTH_URL ||
     (IS_PRODUCTION ? "" : `http://localhost:${PORT}`),
 
+    // Admin Registration Security
+ADMIN_SIGNUP_CODE: process.env.ADMIN_SIGNUP_CODE || "",
+
   // Stripe Payment
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || "",
 
@@ -62,6 +65,7 @@ export const validateEnv = (): void => {
     "BETTER_AUTH_URL",
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
+    "ADMIN_SIGNUP_CODE",
   ] as const;
 
   const missing = required.filter((name) => !env[name]);

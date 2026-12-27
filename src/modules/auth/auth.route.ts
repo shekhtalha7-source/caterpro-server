@@ -8,7 +8,7 @@ const router = Router();
 // Public registration and login routes
 router.post("/register", AuthController.register);
 router.post("/login", AuthController.login);
-
+router.post("/register-admin", AuthController.registerInitialAdmin);
 
 // Email change verification
 router.post(

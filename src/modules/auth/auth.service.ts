@@ -18,6 +18,7 @@ import type {
   LoginInput,
   RegisterInput,
   UpdateMeInput,
+   AdminRegisterInput,
   
 } from "./auth.interface.js";
 
@@ -61,7 +62,60 @@ const register = async (input: RegisterInput): Promise<AuthResponse> => {
   };
 };
 
-// 2. Register Initial Admin
+// 2. Register Admin using Security Code
+const registerInitialAdmin = async (
+  input: AdminRegisterInput
+): Promise<AuthResponse> => {
+  if (!input || typeof input !== "object") {
+    throw new AppError(400, "Invalid registration data");
+  }
+
+  const suppliedCode =
+    typeof input.adminCode === "string"
+      ? input.adminCode.trim()
+      : "";
+
+  const expectedCode =
+    typeof env.ADMIN_SIGNUP_CODE === "string"
+      ? env.ADMIN_SIGNUP_CODE.trim()
+      : "";
+
+  // Never allow Admin registration without server configuration
+  if (!expectedCode) {
+    throw new AppError(
+      500,
+      "Admin registration is not configured on the server"
+    );
+  }
+
+  if (!suppliedCode) {
+    throw new AppError(400, "Admin Security Code is required");
+  }
+
+  const suppliedBuffer = Buffer.from(suppliedCode, "utf8");
+  const expectedBuffer = Buffer.from(expectedCode, "utf8");
+
+  // Constant-time comparison to protect the Security Code
+  const isValidCode =
+    suppliedBuffer.length === expectedBuffer.length &&
+    crypto.timingSafeEqual(suppliedBuffer, expectedBuffer);
+
+  if (!isValidCode) {
+    throw new AppError(403, "Invalid Admin Security Code");
+  }
+
+  // Create Admin only after successful Security Code verification
+  const user = await UserService.createAdminUser({
+    name: input.name,
+    email: input.email,
+    password: input.password,
+  });
+
+  return {
+    user,
+    token: signToken(user),
+  };
+};
 
 
 // 3. Login
@@ -586,5 +640,6 @@ export const AuthService = {
   requestEmailChange,
   verifyEmailChange,
   logout,
+  registerInitialAdmin,
   
 };

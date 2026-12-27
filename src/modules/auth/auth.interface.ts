@@ -12,6 +12,14 @@ export interface RegisterInput {
   role?: RegistrationRole;
 }
 
+// Admin registration input.
+// Admin registration requires a valid Security Code.
+export interface AdminRegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  adminCode: string;
+}
 
 // Login input
 export interface LoginInput {

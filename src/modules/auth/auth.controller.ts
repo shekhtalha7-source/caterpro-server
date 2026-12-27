@@ -28,7 +28,24 @@ const register = async (
   });
 };
 
-// 2. Initial Admin registration (one-time)
+// 2. Admin registration (Security Code protected)
+const registerInitialAdmin = async (
+  req: Request,
+  res: Response
+) => {
+  const result = await AuthService.registerInitialAdmin(req.body);
+
+  // Admin registration-এর পরেও সরাসরি Login করতে হবে।
+  // JWT response body-তে পাঠানো হবে না।
+  sendResponse(res, {
+    statusCode: 201,
+    success: true,
+    message: "Admin registration successful. Please login.",
+    data: {
+      user: result.user,
+    },
+  });
+};
 
 // 3. Login
 const login = async (
@@ -170,4 +187,5 @@ export const AuthController = {
   requestEmailChange,
   verifyEmailChange,
   logout,
+  registerInitialAdmin,
 };
