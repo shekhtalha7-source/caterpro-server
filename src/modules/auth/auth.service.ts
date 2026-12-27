@@ -18,7 +18,7 @@ import type {
   LoginInput,
   RegisterInput,
   UpdateMeInput,
-  AdminRegisterInput,
+  
 } from "./auth.interface.js";
 
 // Create JWT
@@ -62,108 +62,7 @@ const register = async (input: RegisterInput): Promise<AuthResponse> => {
 };
 
 // 2. Register Initial Admin
-const registerInitialAdmin = async (
-  input: AdminRegisterInput
-): Promise<AuthResponse> => {
-  const configuredCode = env.ADMIN_SIGNUP_CODE;
 
-  if (!configuredCode) {
-    throw new AppError(
-      503,
-      "Initial Admin registration is currently unavailable"
-    );
-  }
-
-  if (
-    typeof input.adminCode !== "string" ||
-    input.adminCode.length === 0
-  ) {
-    throw new AppError(400, "Admin signup code is required");
-  }
-
-  const providedCodeBuffer = Buffer.from(input.adminCode);
-  const configuredCodeBuffer = Buffer.from(configuredCode);
-
-  if (
-    providedCodeBuffer.length !== configuredCodeBuffer.length ||
-    !crypto.timingSafeEqual(
-      providedCodeBuffer,
-      configuredCodeBuffer
-    )
-  ) {
-    throw new AppError(403, "Invalid Admin signup code");
-  }
-
-  const name = input.name?.trim();
-
-  if (!name || name.length > 100) {
-    throw new AppError(
-      400,
-      "Name is required and must be within 100 characters"
-    );
-  }
-
-  const email = input.email?.trim().toLowerCase();
-
-  if (
-    !email ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
-  ) {
-    throw new AppError(400, "Please provide a valid email address");
-  }
-
-  if (
-    typeof input.password !== "string" ||
-    input.password.length < 8 ||
-    input.password.length > 100
-  ) {
-    throw new AppError(
-      400,
-      "Password must be between 8 and 100 characters"
-    );
-  }
-
-  const passwordHash = await hashPassword(input.password);
-  const now = new Date();
-
-  const admin = {
-    name,
-    email,
-    passwordHash,
-    role: "admin" as const,
-    isApproved: true,
-    isActive: true,
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  const result = await UserRepository.createInitialAdmin(admin);
-
-  const createdUser = await UserRepository.findUserById(
-    result.insertedId.toString()
-  );
-
-  if (!createdUser) {
-    throw new AppError(500, "Failed to retrieve the created Admin");
-  }
-
-  if (createdUser._id) {
-    await ActivityService.logActivity({
-      actorId: createdUser._id,
-      actorName: createdUser.name,
-      actorRole: createdUser.role,
-      action: "USER_REGISTERED",
-      entityType: "user",
-      entityId: createdUser._id,
-      description: `Registered initial admin account for ${createdUser.name}`,
-    });
-  }
-
-  return {
-    user: UserService.toPublicUser(createdUser),
-    token: signToken(createdUser),
-  };
-};
 
 // 3. Login
 const login = async (input: LoginInput): Promise<AuthResponse> => {
@@ -687,5 +586,5 @@ export const AuthService = {
   requestEmailChange,
   verifyEmailChange,
   logout,
-  registerInitialAdmin,
+  
 };

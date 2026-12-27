@@ -29,22 +29,6 @@ const register = async (
 };
 
 // 2. Initial Admin registration (one-time)
-const registerInitialAdmin = async (
-  req: Request,
-  res: Response
-) => {
-  const result = await AuthService.registerInitialAdmin(req.body);
-
-  // UPDATED: Admin token-ও JSON response-এ পাঠানো হবে না।
-  sendResponse(res, {
-    statusCode: 201,
-    success: true,
-    message: "Initial Admin registration successful. Please login.",
-    data: {
-      user: result.user,
-    },
-  });
-};
 
 // 3. Login
 const login = async (
@@ -178,7 +162,7 @@ const logout = async (
 
 export const AuthController = {
   register,
-  registerInitialAdmin,
+  
   login,
   getMe,
   updateMe,

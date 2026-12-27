@@ -18,79 +18,6 @@ const createUser = async (payload: IUser) => {
   return collection.insertOne(payload);
 };
 
-// Create the first Admin safely using MongoDB transaction
-const createInitialAdmin = async (payload: IUser) => {
-  const db = await connectDB();
-  const mongoClient = await getMongoClient();
-
-  const session = mongoClient.startSession();
-
-  try {
-    const result = await session.withTransaction(async () => {
-      const usersCollection = db.collection<IUser>(COLLECTIONS.USERS);
-
-      // Check whether an Admin already exists
-      const adminCount = await usersCollection.countDocuments(
-        { role: "admin" },
-        { session }
-      );
-
-      if (adminCount > 0) {
-        throw new AppError(
-          409,
-          "Initial Admin registration has already been completed"
-        );
-      }
-
-      // Generate a fixed ID for the first Admin
-      const adminId = new ObjectId();
-
-      // Unique bootstrap record prevents concurrent first Admin creation
-      const bootstrapCollection = db.collection<{
-        _id: string;
-        adminId: ObjectId;
-        createdAt: Date;
-      }>("system_bootstrap");
-
-      await bootstrapCollection.insertOne(
-        {
-          _id: "initial-admin",
-          adminId,
-          createdAt: new Date(),
-        },
-        { session }
-      );
-
-      // Insert the first Admin
-      const admin = {
-        ...payload,
-        _id: adminId,
-      };
-
-      return usersCollection.insertOne(admin, { session });
-    });
-
-    if (!result) {
-      throw new Error("Initial Admin registration transaction failed");
-    }
-
-    return result;
-  } catch (error: unknown) {
-    if (
-      error instanceof MongoServerError &&
-      error.code === 11000
-    ) {
-      throw new AppError(
-        409,
-        "Initial Admin registration is already completed or the email is already registered"
-      );
-    }
-
-    throw error;
-  } finally {
-    await session.endSession();
-  }
-};
 
 // Find User By Email (emails are stored lowercase)
 const findUserByEmail = async (email: string) => {
@@ -221,7 +148,7 @@ const countAdmins = async () => {
 export const UserRepository = {
   getCollection: getUserCollection,
   createUser,
-  createInitialAdmin,
+  
   findUserByEmail,
   findUserById,
   findAllUsers,

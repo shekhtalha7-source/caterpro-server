@@ -1,4 +1,3 @@
-
 import type { Db } from "mongodb";
 import { COLLECTIONS } from "./collections.js";
 
@@ -14,7 +13,6 @@ export const createDatabaseIndexes = async (
   );
 
   // Email change token hash
-  // Keep existing sparse index configuration.
   await users.createIndex(
     { emailChangeTokenHash: 1 },
     {
@@ -32,18 +30,10 @@ export const createDatabaseIndexes = async (
   // Package Indexes
   const packages = db.collection(COLLECTIONS.PACKAGES);
 
-  await packages.createIndex({
-    categoryId: 1,
-  });
+  await packages.createIndex({ categoryId: 1 });
+  await packages.createIndex({ managerId: 1 });
 
-  await packages.createIndex({
-    managerId: 1,
-  });
-
-  // Keep non-unique until existing package slugs are audited.
-  await packages.createIndex({
-    slug: 1,
-  });
+  await packages.createIndex({ slug: 1 });
 
   // Booking Indexes
   const bookings = db.collection(COLLECTIONS.BOOKINGS);
@@ -67,7 +57,6 @@ export const createDatabaseIndexes = async (
     { unique: true }
   );
 
-  // Keep existing sparse index configuration.
   await payments.createIndex(
     { transactionId: 1 },
     {
@@ -76,8 +65,6 @@ export const createDatabaseIndexes = async (
     }
   );
 
-  // Stripe Checkout Session Index
-  // Keep existing sparse index configuration.
   await payments.createIndex(
     { stripeSessionId: 1 },
     {
@@ -94,20 +81,13 @@ export const createDatabaseIndexes = async (
     { unique: true }
   );
 
-  await reviews.createIndex({
-    packageId: 1,
-  });
-
-  await reviews.createIndex({
-    managerId: 1,
-  });
+  await reviews.createIndex({ packageId: 1 });
+  await reviews.createIndex({ managerId: 1 });
 
   // Activity Indexes
   const activities = db.collection(COLLECTIONS.ACTIVITIES);
 
-  await activities.createIndex({
-    createdAt: -1,
-  });
+  await activities.createIndex({ createdAt: -1 });
 
   await activities.createIndex({
     entityType: 1,
@@ -130,6 +110,26 @@ export const createDatabaseIndexes = async (
   await menus.createIndex({
     managerId: 1,
     isActive: 1,
+  });
+
+  // NEW: Favorite Indexes
+  const favorites = db.collection(COLLECTIONS.FAVORITES);
+
+  // Prevent duplicate favorites for the same customer and package
+  await favorites.createIndex(
+    {
+      customerId: 1,
+      packageId: 1,
+    },
+    {
+      unique: true,
+    }
+  );
+
+  // Quickly retrieve a customer's latest favorites
+  await favorites.createIndex({
+    customerId: 1,
+    createdAt: -1,
   });
 
   console.log("MongoDB indexes created successfully!");

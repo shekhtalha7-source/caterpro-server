@@ -7,4 +7,5 @@ export const COLLECTIONS = {
   REVIEWS: "reviews",
   ACTIVITIES: "activities",
   MENUS: "menus",
+   FAVORITES: "favorites",
 } as const;

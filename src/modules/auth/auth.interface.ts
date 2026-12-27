@@ -12,13 +12,6 @@ export interface RegisterInput {
   role?: RegistrationRole;
 }
 
-// First-time admin registration input
-export interface AdminRegisterInput {
-  name: string;
-  email: string;
-  password: string;
-  adminCode: string;
-}
 
 // Login input
 export interface LoginInput {

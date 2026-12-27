@@ -32,20 +32,7 @@ export const env = {
     process.env.BETTER_AUTH_URL ||
     (IS_PRODUCTION ? "" : `http://localhost:${PORT}`),
 
-  // Admin Registration
-  ADMIN_SIGNUP_CODE: process.env.ADMIN_SIGNUP_CODE || "",
-
-  // SSLCommerz
-  SSLCOMMERZ_STORE_ID: process.env.SSLCOMMERZ_STORE_ID || "",
-
-  SSLCOMMERZ_STORE_PASSWORD:
-    process.env.SSLCOMMERZ_STORE_PASSWORD || "",
-
-  SSLCOMMERZ_BASE_URL:
-    process.env.SSLCOMMERZ_BASE_URL ||
-    "https://securepay.sslcommerz.com",
-
-  // Stripe
+  // Stripe Payment
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || "",
 
   STRIPE_WEBHOOK_SECRET:
@@ -67,14 +54,14 @@ const isValidUrl = (value: string): boolean => {
 };
 
 export const validateEnv = (): void => {
-  // Required environment variables
   const required = [
     "MONGODB_URI",
     "JWT_SECRET",
     "CLIENT_URL",
     "BETTER_AUTH_SECRET",
     "BETTER_AUTH_URL",
-    "ADMIN_SIGNUP_CODE",
+    "STRIPE_SECRET_KEY",
+    "STRIPE_WEBHOOK_SECRET",
   ] as const;
 
   const missing = required.filter((name) => !env[name]);
@@ -87,42 +74,29 @@ export const validateEnv = (): void => {
     );
   }
 
-  // Production URL validation
-  if (IS_PRODUCTION) {
-    if (env.CLIENT_URL && !isValidUrl(env.CLIENT_URL)) {
-      configurationErrors.push("CLIENT_URL must be a valid HTTP/HTTPS URL");
-    }
+  // Validate URLs
+  if (env.CLIENT_URL && !isValidUrl(env.CLIENT_URL)) {
+    configurationErrors.push(
+      "CLIENT_URL must be a valid HTTP/HTTPS URL"
+    );
+  }
 
-    if (env.BETTER_AUTH_URL && !isValidUrl(env.BETTER_AUTH_URL)) {
+  if (env.BETTER_AUTH_URL && !isValidUrl(env.BETTER_AUTH_URL)) {
+    configurationErrors.push(
+      "BETTER_AUTH_URL must be a valid HTTP/HTTPS URL"
+    );
+  }
+
+  // Production URLs must use HTTPS
+  if (IS_PRODUCTION) {
+    if (
+      !env.CLIENT_URL.startsWith("https://") ||
+      !env.BETTER_AUTH_URL.startsWith("https://")
+    ) {
       configurationErrors.push(
-        "BETTER_AUTH_URL must be a valid HTTP/HTTPS URL"
+        "Production CLIENT_URL and BETTER_AUTH_URL must use HTTPS"
       );
     }
-
-    if (
-      (env.CLIENT_URL && !env.CLIENT_URL.startsWith("https://")) ||
-      (env.BETTER_AUTH_URL &&
-        !env.BETTER_AUTH_URL.startsWith("https://"))
-    ) {
-      configurationErrors.push("Production URLs must use HTTPS");
-    }
-  }
-
-  // SSLCommerz credentials must be provided together
-  if (
-    Boolean(env.SSLCOMMERZ_STORE_ID) !==
-    Boolean(env.SSLCOMMERZ_STORE_PASSWORD)
-  ) {
-    configurationErrors.push(
-      "Both SSLCOMMERZ_STORE_ID and SSLCOMMERZ_STORE_PASSWORD are required together"
-    );
-  }
-
-  // Stripe webhook secret is required when Stripe is enabled
-  if (env.STRIPE_SECRET_KEY && !env.STRIPE_WEBHOOK_SECRET) {
-    configurationErrors.push(
-      "STRIPE_WEBHOOK_SECRET is required when Stripe is enabled"
-    );
   }
 
   // Resend credentials must be provided together
@@ -139,9 +113,13 @@ export const validateEnv = (): void => {
     const message = configurationErrors.join("\n");
 
     if (IS_PRODUCTION) {
-      throw new Error(`Environment configuration error:\n${message}`);
+      throw new Error(
+        `Environment configuration error:\n${message}`
+      );
     }
 
-    console.warn(`Environment configuration warning:\n${message}`);
+    console.warn(
+      `Environment configuration warning:\n${message}`
+    );
   }
 };

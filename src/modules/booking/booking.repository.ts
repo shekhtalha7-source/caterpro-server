@@ -1,4 +1,3 @@
-
 import { ObjectId } from "mongodb";
 import { connectDB } from "../../config/mongodb.js";
 import { COLLECTIONS } from "../../config/collections.js";
@@ -34,7 +33,7 @@ const findAllBookings = async () => {
   return collection.find({}).sort({ createdAt: -1 }).toArray();
 };
 
-// Existing: Admin booking status update
+// Admin booking status update
 const updateBookingStatus = async (
   id: string,
   expectedStatus: BookingStatus,
@@ -49,11 +48,12 @@ const updateBookingStatus = async (
   );
 };
 
-// NEW: Manager can update only their own pending booking
+// UPDATED: Manager can update their own booking through the allowed lifecycle
 const updateManagerBookingStatus = async (
   id: string,
   managerId: string,
-  newStatus: "confirmed" | "rejected"
+  expectedStatus: BookingStatus,
+  newStatus: BookingStatus
 ) => {
   const collection = await getBookingCollection();
 
@@ -61,7 +61,7 @@ const updateManagerBookingStatus = async (
     {
       _id: new ObjectId(id),
       managerId,
-      status: "pending",
+      status: expectedStatus,
     },
     {
       $set: {
@@ -72,7 +72,7 @@ const updateManagerBookingStatus = async (
     { returnDocument: "after" }
   );
 };
-
+// Cancle
 const cancelCustomerBooking = async (id: string, customerId: string) => {
   const collection = await getBookingCollection();
 
@@ -91,6 +91,6 @@ export const BookingRepository = {
   findBookingsByManager,
   findAllBookings,
   updateBookingStatus,
-  updateManagerBookingStatus, // NEW
+  updateManagerBookingStatus,
   cancelCustomerBooking,
 };

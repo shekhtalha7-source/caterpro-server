@@ -1,4 +1,3 @@
-
 import { ObjectId } from "mongodb";
 import AppError from "../../errors/AppError.js";
 import { BookingRepository } from "./booking.repository.js";
@@ -10,7 +9,6 @@ import type {
 import { PackageRepository } from "../package/package.repository.js";
 import { ActivityService } from "../activity/activity.service.js";
 import type { AuthUser } from "../../types/express.js";
-//  Customer information lookup
 import { UserRepository } from "../user/user.repository.js";
 
 // All allowed booking statuses
@@ -23,7 +21,17 @@ const VALID_STATUSES: BookingStatus[] = [
   "completed",
 ];
 
-// Validate the data sent by the customer
+// NEW: Allowed Manager status transitions
+const MANAGER_STATUS_TRANSITIONS: Partial<
+  Record<BookingStatus, BookingStatus[]>
+> = {
+  pending: ["confirmed", "rejected"],
+  confirmed: ["preparation"],
+  preparation: ["in_progress"],
+  in_progress: ["completed"],
+};
+
+// Validate customer booking input
 const validateBookingInput = (payload: CreateBookingInput) => {
   if (
     !payload.packageSlug ||
@@ -110,7 +118,6 @@ const createBooking = async (
   }
 
   const totalAmount = packageData.pricePerPerson * payload.guestCount;
-
   const now = new Date();
 
   const booking: IBooking = {
@@ -167,7 +174,7 @@ const getMyBookings = async (customerId: string) => {
   return BookingRepository.findBookingsByCustomer(customerId);
 };
 
-// 3,: Manager bookings with safe customer information
+// 3. Get Manager Bookings
 const getManagerBookings = async (managerId: string) => {
   const bookings =
     await BookingRepository.findBookingsByManager(managerId);
@@ -180,8 +187,6 @@ const getManagerBookings = async (managerId: string) => {
 
       return {
         ...booking,
-
-        // NEW: Only safe customer fields
         customer: customer
           ? {
               name: customer.name,
@@ -231,17 +236,14 @@ const updateBookingStatus = async (
   user: AuthUser,
   newStatus: BookingStatus
 ) => {
-  // Validate MongoDB ObjectId
   if (!ObjectId.isValid(id)) {
     throw new AppError(400, "Invalid booking ID");
   }
 
-  // Validate status value
   if (!VALID_STATUSES.includes(newStatus)) {
     throw new AppError(400, "Invalid booking status");
   }
 
-  // NEW: Only Admin and Catering Manager can update booking status
   if (user.role !== "admin" && user.role !== "cateringManager") {
     throw new AppError(403, "You are not allowed to update booking status");
   }
@@ -252,48 +254,39 @@ const updateBookingStatus = async (
     throw new AppError(404, "Booking not found");
   }
 
-  // NEW: Manager-specific permission checks
+  // Manager permission and transition checks
   if (user.role === "cateringManager") {
-    // Manager can only accept or reject
-    if (newStatus !== "confirmed" && newStatus !== "rejected") {
-      throw new AppError(
-        403,
-        "Managers can only accept or reject booking requests"
-      );
-    }
-
-    // Manager can only update their own booking
     if (booking.managerId !== user.id) {
       throw new AppError(403, "You cannot update this booking");
     }
 
-    // Manager can only update pending bookings
-    if (booking.status !== "pending") {
+    const allowedNextStatuses =
+      MANAGER_STATUS_TRANSITIONS[booking.status] || [];
+
+    if (!allowedNextStatuses.includes(newStatus)) {
       throw new AppError(
         409,
-        "Only pending booking requests can be accepted or rejected"
+        `Cannot change booking status from ${booking.status} to ${newStatus}`
       );
     }
   }
 
-  // Existing: Admin can manage booking status
-  if (user.role === "admin") {
-    if (booking.status === "completed" && newStatus !== "completed") {
-      throw new AppError(
-        409,
-        "Booking is already completed and cannot be changed"
-      );
-    }
+  // Admin cannot change a completed booking
+  if (user.role === "admin" && booking.status === "completed") {
+    throw new AppError(
+      409,
+      "Booking is already completed and cannot be changed"
+    );
   }
 
-  // NEW: Use manager-specific atomic update
-  // Existing admin update remains unchanged
+  // UPDATED: Atomic Manager status update
   const updatedBooking =
     user.role === "cateringManager"
       ? await BookingRepository.updateManagerBookingStatus(
           id,
           user.id,
-          newStatus as "confirmed" | "rejected"
+          booking.status,
+          newStatus
         )
       : await BookingRepository.updateBookingStatus(
           id,
