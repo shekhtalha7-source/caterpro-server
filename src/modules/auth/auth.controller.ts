@@ -1,9 +1,9 @@
 
 import type { Request, Response } from "express";
+
 import { AuthService } from "./auth.service.js";
 import sendResponse from "../../utils/sendResponse.js";
 
-// NEW: JWT cookie configuration
 import {
   AUTH_COOKIE_NAME,
   authCookieOptions,
@@ -16,8 +16,6 @@ const register = async (
 ) => {
   const result = await AuthService.register(req.body);
 
-  // UPDATED: JWT response থেকে বাদ
-  // Registration-এর পরে user-কে Login করতে হবে।
   sendResponse(res, {
     statusCode: 201,
     success: true,
@@ -35,8 +33,6 @@ const registerInitialAdmin = async (
 ) => {
   const result = await AuthService.registerInitialAdmin(req.body);
 
-  // Admin registration-এর পরেও সরাসরি Login করতে হবে।
-  // JWT response body-তে পাঠানো হবে না।
   sendResponse(res, {
     statusCode: 201,
     success: true,
@@ -54,14 +50,13 @@ const login = async (
 ) => {
   const result = await AuthService.login(req.body);
 
-  // UPDATED: JWT HttpOnly Cookie-তে সেট করা হচ্ছে
+  // Store JWT in an HttpOnly cookie.
   res.cookie(
     AUTH_COOKIE_NAME,
     result.token,
     authCookieOptions
   );
 
-  // UPDATED: Response body-তে token পাঠানো হচ্ছে না
   sendResponse(res, {
     statusCode: 200,
     success: true,
@@ -92,7 +87,10 @@ const updateMe = async (
   req: Request,
   res: Response
 ) => {
-  const user = await AuthService.updateMe(req.user.id, req.body);
+  const user = await AuthService.updateMe(
+    req.user.id,
+    req.body
+  );
 
   sendResponse(res, {
     statusCode: 200,
@@ -134,7 +132,9 @@ const requestEmailChange = async (
     statusCode: 200,
     success: true,
     message: result.message,
-    data: { expiresAt: result.expiresAt },
+    data: {
+      expiresAt: result.expiresAt,
+    },
   });
 };
 
@@ -154,20 +154,14 @@ const verifyEmailChange = async (
 
 // 9. Logout
 const logout = async (
-  req: Request,
+  _req: Request,
   res: Response
 ) => {
   await AuthService.logout();
 
-  // UPDATED: Browser-এর JWT Cookie clear করা হচ্ছে
   res.clearCookie(
     AUTH_COOKIE_NAME,
-    {
-      httpOnly: authCookieOptions.httpOnly,
-      secure: authCookieOptions.secure,
-      sameSite: authCookieOptions.sameSite,
-      path: authCookieOptions.path,
-    }
+    authCookieOptions
   );
 
   sendResponse(res, {
@@ -179,7 +173,7 @@ const logout = async (
 
 export const AuthController = {
   register,
-  
+  registerInitialAdmin,
   login,
   getMe,
   updateMe,
@@ -187,5 +181,4 @@ export const AuthController = {
   requestEmailChange,
   verifyEmailChange,
   logout,
-  registerInitialAdmin,
 };
