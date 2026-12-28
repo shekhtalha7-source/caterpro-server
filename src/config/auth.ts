@@ -20,15 +20,24 @@ if (!env.BETTER_AUTH_URL) {
   throw new Error("BETTER_AUTH_URL is missing");
 }
 
+if (!env.CLIENT_URL) {
+  throw new Error("CLIENT_URL is missing");
+}
+
 export const auth = betterAuth({
-  // Backend-এর deployed URL
+  // Backend URL
   baseURL: env.BETTER_AUTH_URL,
 
-  // Backend authentication secret
+  // Authentication secret
   secret: env.BETTER_AUTH_SECRET,
 
-  // CaterPro MongoDB database
+  // MongoDB database
   database: mongodbAdapter(db),
+
+  // Allow the production frontend origin
+  trustedOrigins: [
+    env.CLIENT_URL,
+  ],
 
   // Email and password authentication
   emailAndPassword: {
@@ -69,6 +78,15 @@ export const auth = betterAuth({
         defaultValue: true,
         input: false,
       },
+    },
+  },
+
+  // Cookie configuration
+  advanced: {
+    defaultCookieAttributes: {
+      sameSite: "none",
+      secure: true,
+      httpOnly: true,
     },
   },
 });
