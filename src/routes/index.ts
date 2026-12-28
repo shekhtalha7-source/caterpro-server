@@ -11,6 +11,7 @@ import activityRouter from "../modules/activity/activity.route.js";
 import menuRouter from "../modules/menu/menu.route.js";
 import favoriteRouter from "../modules/favorite/favorite.route.js";
 import aiRouter from "../modules/ai/ai.route.js";
+import revenueRouter from "../modules/revenue/revenue.route.js";
 
 const router = Router();
 
@@ -46,5 +47,8 @@ router.use("/favorites", favoriteRouter);
 
 // AI Catering Assistant Routes
 router.use("/ai", aiRouter);
+
+// Admin-only Manager Revenue reporting Routes
+router.use("/revenue", revenueRouter);
 
 export default router;
