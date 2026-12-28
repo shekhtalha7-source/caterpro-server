@@ -71,6 +71,8 @@ export const validateEnv = (): void => {
     "STRIPE_SECRET_KEY",
     "STRIPE_WEBHOOK_SECRET",
     "ADMIN_SIGNUP_CODE",
+    "GEMINI_API_KEY",
+    "GEMINI_MODEL",
   ] as const;
 
   const missing = required.filter((name) => !env[name]);
