@@ -262,7 +262,24 @@ ${input.message}
         reply: aiResult.reply,
         recommendedPackages,
       };
-    } catch (error) {
+       } catch (error) {
+      // Log the real error in Vercel Runtime Logs.
+      const errorDetails =
+        error instanceof Error
+          ? {
+              name: error.name,
+              message: error.message.replace(
+                env.GEMINI_API_KEY ?? "",
+                "[REDACTED]"
+              ),
+              stack: error.stack,
+            }
+          : {
+              message: String(error),
+            };
+
+      console.error("CATERPRO AI GEMINI ERROR:", errorDetails);
+
       if (error instanceof AppError) {
         throw error;
       }
