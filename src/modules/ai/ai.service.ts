@@ -19,6 +19,7 @@ interface GeminiReply {
   packageIds: string[];
 }
 
+// Create Gemini client.
 const getGeminiClient = (): GoogleGenAI => {
   if (!env.GEMINI_API_KEY) {
     throw new AppError(
@@ -32,6 +33,59 @@ const getGeminiClient = (): GoogleGenAI => {
   });
 };
 
+// Retry Gemini request when Google temporarily returns 503.
+const generateContentWithRetry = async (
+  ai: GoogleGenAI,
+  request: Parameters<typeof ai.models.generateContent>[0]
+) => {
+  const maxAttempts = 2;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await ai.models.generateContent(request);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : String(error);
+
+      const errorInfo = error as {
+        status?: number;
+        code?: number;
+      };
+
+      const isTemporaryError =
+        errorInfo.status === 503 ||
+        errorInfo.code === 503 ||
+        message.includes('"code":503') ||
+        message.includes("UNAVAILABLE");
+
+      // Do not retry permanent errors.
+      if (!isTemporaryError || attempt === maxAttempts) {
+        throw error;
+      }
+
+      const delayMs = 1000 * attempt;
+
+      console.warn(
+        `Gemini temporarily unavailable. ` +
+        `Retrying attempt ${attempt + 1}/${maxAttempts} ` +
+        `after ${delayMs}ms.`
+      );
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, delayMs)
+      );
+    }
+  }
+
+  throw new AppError(
+    503,
+    "AI service is temporarily unavailable."
+  );
+};
+
+// Safely parse Gemini JSON response.
 const parseGeminiReply = (text: string): GeminiReply => {
   try {
     const cleaned = text
@@ -79,7 +133,8 @@ export const AIService = {
     const ai = getGeminiClient();
 
     // 1. Fetch real available packages.
-    const packages = await PackageService.getAvailablePackages();
+    const packages =
+      await PackageService.getAvailablePackages();
 
     // 2. Fetch active categories.
     const categories =
@@ -120,14 +175,15 @@ export const AIService = {
         currency: "BDT",
       }));
 
+    // 5. Build customer context.
     const customerContext = {
       eventType: input.eventType ?? "Not specified",
       guestCount: input.guestCount ?? "Not specified",
       budget: input.budget ?? "Not specified",
-      foodPreferences:
-        input.foodPreferences ?? [],
+      foodPreferences: input.foodPreferences ?? [],
     };
 
+    // 6. Gemini system instructions.
     const systemInstruction = `
 You are CaterPro's AI Catering Assistant.
 
@@ -182,6 +238,7 @@ CATERPRO PLATFORM CONTEXT:
 - Configured payment gateways include SSLCommerz and Stripe.
 `;
 
+    // 7. Prepare conversation history.
     const history = (input.history ?? []).map((item) => ({
       role: item.role,
       parts: [{ text: item.text }],
@@ -196,7 +253,8 @@ ${input.message}
 `;
 
     try {
-      const response = await ai.models.generateContent({
+      // 8. Generate Gemini response with automatic retry.
+      const response = await generateContentWithRetry(ai, {
         model: MODEL_NAME,
         contents: [
           ...history,
@@ -221,7 +279,7 @@ ${input.message}
         );
       }
 
-      // 5. Parse AI's JSON response.
+      // 9. Parse Gemini JSON response.
       const aiResult = parseGeminiReply(responseText);
 
       if (!aiResult.reply) {
@@ -231,55 +289,67 @@ ${input.message}
         );
       }
 
-      // 6. Verify every selected package against MongoDB data.
+      // 10. Verify selected package IDs against real database data.
       const selectedIds = new Set(aiResult.packageIds);
 
-      const recommendedPackages =
-        availablePackages
-          .filter((pkg) => selectedIds.has(pkg.id))
-          .filter((pkg) => {
-            // Do not claim a package fits the total budget
-            // when guest count is unknown.
-            if (input.budget !== undefined) {
-              if (pkg.estimatedTotal === null) {
-                return false;
-              }
-
-              return pkg.estimatedTotal <= input.budget;
+      const recommendedPackages = availablePackages
+        .filter((pkg) => selectedIds.has(pkg.id))
+        .filter((pkg) => {
+          // Do not claim a package fits the budget
+          // when guest count is unknown.
+          if (input.budget !== undefined) {
+            if (pkg.estimatedTotal === null) {
+              return false;
             }
 
-            return true;
-          })
-          .map((pkg) => ({
-            id: pkg.id,
-            name: pkg.name,
-            pricePerPerson: pkg.pricePerPerson,
-            estimatedTotal: pkg.estimatedTotal,
-            currency: "BDT" as const,
-          }));
+            return pkg.estimatedTotal <= input.budget;
+          }
 
+          return true;
+        })
+        .map((pkg) => ({
+          id: pkg.id,
+          name: pkg.name,
+          pricePerPerson: pkg.pricePerPerson,
+          estimatedTotal: pkg.estimatedTotal,
+          currency: "BDT" as const,
+        }));
+
+      // 11. Return verified AI response.
       return {
         reply: aiResult.reply,
         recommendedPackages,
       };
-       } catch (error) {
-      // Log the real error in Vercel Runtime Logs.
-      const errorDetails =
+    } catch (error) {
+      // 12. Safely log error without exposing API key.
+      const rawMessage =
         error instanceof Error
-          ? {
-              name: error.name,
-              message: error.message.replace(
-                env.GEMINI_API_KEY ?? "",
-                "[REDACTED]"
-              ),
-              stack: error.stack,
-            }
-          : {
-              message: String(error),
-            };
+          ? error.message
+          : String(error);
 
-      console.error("CATERPRO AI GEMINI ERROR:", errorDetails);
+      const safeMessage = env.GEMINI_API_KEY
+        ? rawMessage.replaceAll(
+            env.GEMINI_API_KEY,
+            "[REDACTED]"
+          )
+        : rawMessage;
 
+      const errorInfo = error as {
+        status?: number;
+        code?: number;
+      };
+
+      console.error("CATERPRO AI GEMINI ERROR:", {
+        name:
+          error instanceof Error
+            ? error.name
+            : "UnknownError",
+        message: safeMessage,
+        status: errorInfo.status,
+        code: errorInfo.code,
+      });
+
+      // Preserve known application errors.
       if (error instanceof AppError) {
         throw error;
       }
