@@ -1,7 +1,8 @@
 
 import express from "express";
 import cors from "cors";
-
+import { connectDB } from "./config/mongodb.js";
+import { createDatabaseIndexes } from "./config/database-indexes.js";
 import routes from "./routes/index.js";
 import { env } from "./config/env.js";
 import AppError from "./errors/AppError.js";
@@ -27,6 +28,27 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
+
+let databaseInitialization: Promise<void> | null = null;
+
+app.use(async (_req, _res, next) => {
+  try {
+    if (!databaseInitialization) {
+      databaseInitialization = (async () => {
+        const db = await connectDB();
+        await createDatabaseIndexes(db);
+      })().catch((error) => {
+        databaseInitialization = null;
+        throw error;
+      });
+    }
+
+    await databaseInitialization;
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 // 3. Health Check Route
 app.get("/health", (_req, res) => {
