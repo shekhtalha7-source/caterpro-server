@@ -1,14 +1,14 @@
 import { Router } from "express";
 
 import { AIController } from "./ai.controller.js";
-import  authenticateBetterAuth  from "../../middlewares/authenticateBetterAuth.js";
+import authenticate from "../../middlewares/authenticate.js";
 
 const router = Router();
 
 // POST /api/ai/chat
 router.post(
   "/chat",
-  authenticateBetterAuth,
+  authenticate,
   AIController.chat
 );
 
