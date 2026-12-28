@@ -45,6 +45,11 @@ ADMIN_SIGNUP_CODE: process.env.ADMIN_SIGNUP_CODE || "",
   RESEND_API_KEY: process.env.RESEND_API_KEY || "",
 
   RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL || "",
+
+  // Gemini AI
+GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
+
+ GEMINI_MODEL: process.env.GEMINI_MODEL || "gemini-3.8-flash",
 };
 
 const isValidUrl = (value: string): boolean => {

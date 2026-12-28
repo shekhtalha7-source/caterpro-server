@@ -10,6 +10,7 @@ import userRouter from "../modules/user/user.route.js";
 import activityRouter from "../modules/activity/activity.route.js";
 import menuRouter from "../modules/menu/menu.route.js";
 import favoriteRouter from "../modules/favorite/favorite.route.js";
+import aiRouter from "../modules/ai/ai.route.js";
 
 const router = Router();
 
@@ -42,5 +43,8 @@ router.use("/menus", menuRouter);
 
 // NEW: Favorite Routes (customer only)
 router.use("/favorites", favoriteRouter);
+
+// AI Catering Assistant Routes
+router.use("/ai", aiRouter);
 
 export default router;
