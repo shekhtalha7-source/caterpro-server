@@ -19,6 +19,13 @@ interface GatewayVerification {
   transactionId?: string;
 }
 
+const payableStatuses = [
+  "confirmed",
+  "preparation",
+  "in_progress",
+  "completed",
+];
+
 const getPaymentId = (payment: IPayment): ObjectId => {
   if (!payment._id) {
     throw new AppError(500, "Payment data is incomplete");
@@ -193,12 +200,12 @@ const initiatePayment = async (
     throw new AppError(403, "You can only pay for your own booking");
   }
 
-  if (booking.status !== "completed") {
-    throw new AppError(
-      400,
-      "Payment is only allowed after the booking is completed"
-    );
-  }
+  if (!payableStatuses.includes(booking.status)) {
+  throw new AppError(
+    400,
+    "Payment is only allowed after booking confirmation"
+  );
+}
 
   const amount = booking.totalAmount;
 

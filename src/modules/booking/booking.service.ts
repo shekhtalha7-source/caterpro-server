@@ -10,6 +10,7 @@ import { PackageRepository } from "../package/package.repository.js";
 import { ActivityService } from "../activity/activity.service.js";
 import type { AuthUser } from "../../types/express.js";
 import { UserRepository } from "../user/user.repository.js";
+import { PaymentRepository } from "../payment/payment.repository.js";
 
 // All allowed booking statuses
 const VALID_STATUSES: BookingStatus[] = [
@@ -175,18 +176,23 @@ const getMyBookings = async (customerId: string) => {
 };
 
 // 3. Get Manager Bookings
+
 const getManagerBookings = async (managerId: string) => {
   const bookings =
     await BookingRepository.findBookingsByManager(managerId);
 
-  const bookingsWithCustomers = await Promise.all(
+  const bookingsWithDetails = await Promise.all(
     bookings.map(async (booking) => {
-      const customer = await UserRepository.findUserById(
-        booking.customerId
-      );
+      const [customer, payment] = await Promise.all([
+        UserRepository.findUserById(booking.customerId),
+        PaymentRepository.findPaymentByBookingId(
+          booking._id!.toString()
+        ),
+      ]);
 
       return {
         ...booking,
+
         customer: customer
           ? {
               name: customer.name,
@@ -195,12 +201,28 @@ const getManagerBookings = async (managerId: string) => {
               address: customer.address,
             }
           : null,
+
+        payment: payment
+          ? {
+              status: payment.status,
+              amount: payment.amount,
+              currency: payment.currency,
+              gateway: payment.gateway,
+              paidAt: payment.paidAt ?? null,
+              transactionId: payment.transactionId ?? null,
+            }
+          : null,
+
+        paymentStatus: payment?.status ?? "unpaid",
+        paidAmount:
+          payment?.status === "paid" ? payment.amount : 0,
       };
     })
   );
 
-  return bookingsWithCustomers;
+  return bookingsWithDetails;
 };
+
 
 // 4. Get All Bookings
 const getAllBookings = async () => {
