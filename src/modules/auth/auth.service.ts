@@ -280,13 +280,11 @@ const updateMe = async (
     updates.name = validateName(body.name);
   }
 
-  if (Object.hasOwn(body, "phone")) {
-    updates.phone = validatePhone(body.phone);
+  if (Object.hasOwn(body, "email")) {
+    updates.email = validatePhone(body.phone);
   }
 
-  if (Object.hasOwn(body, "address")) {
-    updates.address = validateAddress(body.address);
-  }
+ 
 
   const updated = await UserRepository.updateUser(userId, updates);
 
