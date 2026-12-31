@@ -36,8 +36,7 @@ export interface AuthResponse {
 // Update current user profile input (authenticated user only)
 export interface UpdateMeInput {
   name?: string;
-  phone?: string;
-  address?: string;
+  email?: string
 }
 
 // Change password input (authenticated user only)
