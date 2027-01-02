@@ -7,6 +7,7 @@ import type {
   IReview,
   UpdateReviewInput,
 } from "./review.interface.js";
+
 import { BookingRepository } from "../booking/booking.repository.js";
 import { PaymentRepository } from "../payment/payment.repository.js";
 import { PackageService } from "../package/package.service.js";
@@ -36,18 +37,20 @@ const validateComment = (comment: unknown): string => {
   return comment.trim();
 };
 
-// 1, Create Review (only the booking's customer, after completion + payment)
+// 1. Create Review
 const createReview = async (
   customerId: string,
   input: CreateReviewInput,
   actor?: AuthUser
 ) => {
-  // Validate booking id
-  if (!input.bookingId || !ObjectId.isValid(input.bookingId)) {
+  // Validate booking ID
+  if (
+    typeof input.bookingId !== "string" ||
+    !ObjectId.isValid(input.bookingId)
+  ) {
     throw new AppError(400, "Invalid booking ID");
   }
 
-  // The booking must exist and belong to this customer
   const booking = await BookingRepository.findBookingById(input.bookingId);
 
   if (!booking) {
@@ -58,7 +61,6 @@ const createReview = async (
     throw new AppError(403, "You can only review your own booking");
   }
 
-  // Rule: booking must be completed
   if (booking.status !== "completed") {
     throw new AppError(
       400,
@@ -66,7 +68,6 @@ const createReview = async (
     );
   }
 
-  // Rule: booking must have a successful payment
   const payment = await PaymentRepository.findPaymentByBookingId(
     input.bookingId
   );
@@ -78,7 +79,6 @@ const createReview = async (
     );
   }
 
-  // Rule: one review per booking
   const existingReview =
     await ReviewRepository.findReviewByBookingId(input.bookingId);
 
@@ -86,19 +86,16 @@ const createReview = async (
     throw new AppError(409, "This booking has already been reviewed");
   }
 
-  // Validate rating and comment
   if (!isValidRating(input.rating)) {
     throw new AppError(400, "Rating must be a whole number between 1 and 5");
   }
 
   const comment = validateComment(input.comment);
-
   const now = new Date();
 
   const review: IReview = {
     bookingId: new ObjectId(input.bookingId),
     customerId,
-    // Manager and package come from the booking, not from the request body
     managerId: booking.managerId,
     packageId: booking.packageId,
     rating: input.rating,
@@ -123,7 +120,6 @@ const createReview = async (
 
     return { _id: result.insertedId, ...review };
   } catch (error) {
-    // Duplicate key: another review already exists for this booking
     if (error instanceof MongoServerError && error.code === 11000) {
       throw new AppError(409, "This booking has already been reviewed");
     }
@@ -132,37 +128,32 @@ const createReview = async (
   }
 };
 
-// 2, Get My Reviews (customer sees only own reviews)
+// 2. Get My Reviews
 const getMyReviews = async (customerId: string) => {
-  const reviews = await ReviewRepository.findReviewsByCustomer(customerId);
-
-  return reviews;
+  return ReviewRepository.findReviewsByCustomer(customerId);
 };
 
-// 3, Get Package Reviews by slug (public)
+// 3. Get Package Reviews by slug (public)
 const getPackageReviews = async (slug: string) => {
-  // Reuses the package slug lookup (normalizes and throws 404)
   const packageData = await PackageService.getPackageBySlug(slug);
 
   if (!packageData._id) {
     throw new AppError(500, "Package data is incomplete");
   }
 
-  const reviews = await ReviewRepository.findReviewsByPackage(
-    packageData._id.toString()
-  );
-
-  return reviews;
+  return ReviewRepository.findReviewsByPackage(packageData._id.toString());
 };
 
-// 4, Get Manager Reviews (reviews of the manager's own packages)
+// 4. Get Manager Reviews
 const getManagerReviews = async (managerId: string) => {
-  const reviews = await ReviewRepository.findReviewsByManager(managerId);
-
-  return reviews;
+  return ReviewRepository.findReviewsByManager(managerId);
 };
 
-// 5, Get Review By ID (owner, package manager or admin)
+//4.1 Get Latest Reviews For Homepage (public)
+const getLatestReviews = async () => {
+  return ReviewRepository.findLatestReviews(6);
+};
+// 5. Get Review By ID
 const getReviewById = async (id: string, user: AuthUser) => {
   if (!ObjectId.isValid(id)) {
     throw new AppError(400, "Invalid review ID");
@@ -185,7 +176,7 @@ const getReviewById = async (id: string, user: AuthUser) => {
   return review;
 };
 
-// 6, Update Review (only the review's owner or an admin)
+// 6. Update Review
 const updateReview = async (
   id: string,
   user: AuthUser,
@@ -205,7 +196,6 @@ const updateReview = async (
     throw new AppError(403, "You can only update your own review");
   }
 
-  // Build the update from the fields that were sent
   const updates: Partial<IReview> = {};
 
   if (input.rating !== undefined) {
@@ -233,10 +223,19 @@ const updateReview = async (
     throw new AppError(404, "Review not found");
   }
 
+  await ActivityService.logActivity({
+    actorId: user.id,
+    actorRole: user.role,
+    action: "REVIEW_UPDATED",
+    entityType: "review",
+    entityId: id,
+    description: `Updated review for booking ${review.bookingId.toString()}`,
+  });
+
   return updatedReview;
 };
 
-// 7, Delete Review (only the review's owner or an admin)
+// 7. Delete Review
 const deleteReview = async (id: string, user: AuthUser) => {
   if (!ObjectId.isValid(id)) {
     throw new AppError(400, "Invalid review ID");
@@ -258,6 +257,15 @@ const deleteReview = async (id: string, user: AuthUser) => {
     throw new AppError(404, "Review not found");
   }
 
+  await ActivityService.logActivity({
+    actorId: user.id,
+    actorRole: user.role,
+    action: "REVIEW_DELETED",
+    entityType: "review",
+    entityId: id,
+    description: `Deleted review for booking ${review.bookingId.toString()}`,
+  });
+
   return result;
 };
 
@@ -269,4 +277,5 @@ export const ReviewService = {
   getReviewById,
   updateReview,
   deleteReview,
+  getLatestReviews,
 };

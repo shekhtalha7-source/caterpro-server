@@ -41,6 +41,18 @@ const getMyReviews = async (
   });
 };
 
+// 3.1 Get Latest Reviews (public homepage)
+const getLatestReviews = async (_req: Request, res: Response) => {
+  const reviews = await ReviewService.getLatestReviews();
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Latest reviews retrieved successfully",
+    data: reviews,
+  });
+};
+
 // 3, Get Package Reviews by slug (public)
 const getPackageReviews = async (
   req: Request<{ slug: string }>,
@@ -134,4 +146,5 @@ export const ReviewController = {
   getReviewById,
   updateReview,
   deleteReview,
+  getLatestReviews,
 };

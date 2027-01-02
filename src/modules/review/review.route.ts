@@ -1,56 +1,64 @@
 
 import { Router } from "express";
 import { ReviewController } from "./review.controller.js";
-import authenticate from "../../middlewares/authenticate.js";
+import authenticateBetterAuth from "../../middlewares/authenticateBetterAuth.js";
 import authorize from "../../middlewares/authorize.js";
 
 const router = Router();
 
-// Customer reviews a completed and paid booking
+// 1. Customer creates a review
 router.post(
   "/",
-  authenticate,
+  authenticateBetterAuth,
   authorize("customer"),
   ReviewController.createReview
 );
 
-// Specific routes before "/:id"
+// 2. Customer gets own reviews
 router.get(
   "/my-reviews",
-  authenticate,
+  authenticateBetterAuth,
   authorize("customer"),
   ReviewController.getMyReviews
 );
 
-// Public: everyone can read the reviews of a package
-router.get("/package/:slug", ReviewController.getPackageReviews);
+// 3. Anyone can see package reviews
+router.get(
+  "/package/:slug",
+  ReviewController.getPackageReviews
+);
 
+// 3.1 Public homepage reviews (latest 6)
+router.get("/latest", ReviewController.getLatestReviews);
+
+// 4. Manager sees reviews of own packages
 router.get(
   "/manager-reviews",
-  authenticate,
+  authenticateBetterAuth,
   authorize("cateringManager"),
   ReviewController.getManagerReviews
 );
 
-// Review details (owner, package manager or admin)
+// 5. Get individual review
 router.get(
   "/:id",
-  authenticate,
+  authenticateBetterAuth,
   authorize("customer", "cateringManager", "admin"),
   ReviewController.getReviewById
 );
 
-// Only the review's owner (or an admin) can change or delete it
+// 6. Update review
 router.patch(
   "/:id",
-  authenticate,
+  authenticateBetterAuth,
   authorize("customer", "admin"),
   ReviewController.updateReview
 );
 
+// 7. Delete review
 router.delete(
   "/:id",
-  authenticate,
+  authenticateBetterAuth,
   authorize("customer", "admin"),
   ReviewController.deleteReview
 );

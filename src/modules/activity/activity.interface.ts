@@ -27,6 +27,8 @@ export const ACTIVITY_ACTIONS = [
   "MENU_ACTIVATED",
   "MENU_DEACTIVATED",
   "MENU_DELETED",
+  "REVIEW_UPDATED",
+"REVIEW_DELETED",
 ] as const;
 
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number];
